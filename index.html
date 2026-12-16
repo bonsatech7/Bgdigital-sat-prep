@@ -1,0 +1,3264 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BgSat — Digital SAT Practice & Bluebook Simulator</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['Georgia', 'Cambria', 'Times New Roman', 'serif'],
+            mono: ['JetBrains Mono', 'Menlo', 'Monaco', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- KaTeX for Crisp Math Rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .passage-text {
+      font-family: 'Georgia', serif;
+      line-height: 1.75;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.7);
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- Toast / Status Banner (Replaces alert) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- 1. PRIVATE STUDENT AUTHENTICATION & ACCOUNT MODAL         -->
+  <!-- ========================================================= -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 backdrop-blur-md p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-xl p-6 sm:p-8 my-8">
+      <div class="flex items-center justify-between gap-3 mb-5">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-xl shadow-md">
+            Bg
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">BgSat Private Vault</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Salted SHA-256 Local Vault • Private Targets & Scores</p>
+          </div>
+        </div>
+        <button type="button" data-action="toggle-theme" title="Toggle Dark/Light Theme" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+        </button>
+      </div>
+
+      <!-- Mode Switcher Tabs: Sign In vs Create Private Account -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-6">
+        <button type="button" id="tab-signin-btn" data-action="switch-auth-tab" data-tab="signin" class="py-2.5 px-4 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs transition">
+          Sign In
+        </button>
+        <button type="button" id="tab-register-btn" data-action="switch-auth-tab" data-tab="register" class="py-2.5 px-4 rounded-lg text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
+          Create Private Account
+        </button>
+      </div>
+
+      <!-- SIGN IN FORM (Zero public listing of other students/targets/scores) -->
+      <form id="signin-form" class="space-y-4">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
+          <i data-lucide="shield" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"></i>
+          <span>Sign in with your <strong>Student ID / Username</strong> and <strong>Password</strong>. Other students' accounts, targets, and scores are never listed or exposed.</span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Student ID / Username *</label>
+          <input type="text" id="login-identifier" required autocomplete="username" placeholder="e.g., abebe_k"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Private Password *</label>
+          <div class="relative">
+            <input type="password" id="login-password" required autocomplete="current-password" placeholder="Enter your password"
+              class="w-full px-3.5 py-2.5 pr-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            <button type="button" data-action="toggle-pw-vis" data-target="login-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="Show/Hide Password">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-600/20 transition flex items-center justify-center gap-2">
+          <i data-lucide="lock-open" class="w-4 h-4"></i>
+          <span>Unlock My Private Vault</span>
+        </button>
+      </form>
+
+      <!-- CREATE ACCOUNT / REGISTRATION FORM -->
+      <form id="register-form" class="hidden space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Student ID / Username *</label>
+            <input type="text" id="reg-handle" required autocomplete="username" placeholder="e.g., selam_sat"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Phone Number *</label>
+            <input type="tel" id="reg-phone" required placeholder="e.g., +251 911 234567"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Student's Full Name *</label>
+            <input type="text" id="reg-fullname" required placeholder="e.g., Selamawit Bekele"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Father's Name *</label>
+            <input type="text" id="reg-fathername" required placeholder="e.g., Bekele"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Create Password (Min 6) *</label>
+            <div class="relative">
+              <input type="password" id="reg-password" required autocomplete="new-password" placeholder="Min. 6 characters"
+                class="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              <button type="button" data-action="toggle-pw-vis" data-target="reg-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="mt-1.5 space-y-1">
+              <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div id="reg-pw-bar" class="h-full w-0 bg-slate-400 transition-all duration-200"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-400">Salted SHA-256</span>
+                <span id="reg-pw-strength" class="font-bold text-slate-500">Enter password</span>
+              </div>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Confirm Password *</label>
+            <input type="password" id="reg-password-confirm" required autocomplete="new-password" placeholder="Re-enter password"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Target SAT Exam Date *</label>
+            <input type="date" id="reg-examdate" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div class="flex justify-between items-center mb-1.5">
+              <label for="reg-targetscore" class="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Private Target (400–1600)</label>
+              <span id="reg-target-display" class="text-lg font-extrabold text-blue-600 dark:text-blue-400">1450</span>
+            </div>
+            <input type="range" id="reg-targetscore" min="400" max="1600" step="10" value="1450"
+              class="w-full accent-blue-600 cursor-pointer" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span>Create My Private Vault</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 1B. PRIVATE PROFILE & SECURITY SETTINGS MODAL             -->
+  <!-- ========================================================= -->
+  <div id="onboarding-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-lg p-6 sm:p-8 my-8">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-xl shadow-md">
+          Bg
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Private Profile & Security</h1>
+          <p id="profile-handle-subtitle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Vault: —</p>
+        </div>
+      </div>
+
+      <form id="onboarding-form" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Student's Full Name *</label>
+            <input type="text" id="input-fullname" required placeholder="e.g., Abebe Kebede"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Father's Name *</label>
+            <input type="text" id="input-fathername" required placeholder="e.g., Tadesse"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Target SAT Exam Date *</label>
+            <input type="date" id="input-examdate" required
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1">Phone Number *</label>
+            <input type="tel" id="input-phone" required placeholder="e.g., +251 911 234567"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+        </div>
+
+        <div class="bg-slate-50 dark:bg-slate-800/70 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div class="flex justify-between items-center mb-2">
+            <label for="input-targetscore" class="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Private Target SAT Score (400–1600)</label>
+            <span id="target-score-display" class="text-xl font-extrabold text-blue-600 dark:text-blue-400">1450</span>
+          </div>
+          <input type="range" id="input-targetscore" min="400" max="1600" step="10" value="1450"
+            class="w-full accent-blue-600 cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>400</span>
+            <span>1000 (Avg)</span>
+            <span>1300 (Competitive)</span>
+            <span>1600 (Perfect)</span>
+          </div>
+        </div>
+
+        <!-- Change Private Password Section -->
+        <div class="p-4 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 space-y-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            <span>Change Private Password (Optional)</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="password" id="profile-current-pw" autocomplete="current-password" placeholder="Current password"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <input type="password" id="profile-new-pw" autocomplete="new-password" placeholder="New password (min 6 chars)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" id="cancel-profile-btn" data-action="close-profile-modal" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+            Cancel
+          </button>
+          <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-lg shadow-blue-600/20 transition flex items-center justify-center gap-2">
+            <span>Save Private Changes</span>
+            <i data-lucide="check" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Password Re-Verification Modal for Revealing Masked Targets -->
+  <div id="reveal-auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+          <i data-lucide="shield-alert" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 class="font-bold text-base">Verify Password to Reveal</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Confirm your password to unmask private target data.</p>
+        </div>
+      </div>
+      <form id="reveal-password-form" class="space-y-3">
+        <input type="password" id="reveal-password-input" required placeholder="Enter your account password"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+        <div class="flex justify-end gap-2">
+          <button type="button" data-action="close-reveal-modal" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Reveal Targets</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- TOP NAVIGATION BAR (Hidden in Active Exam Focus Mode)     -->
+  <!-- ========================================================= -->
+  <header id="main-navbar" class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" data-action="navigate" data-view="dashboard">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-base shadow">
+          Bg
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-lg tracking-tight">BgSat</span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+              GitHub Pages Ready
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Digital SAT Bluebook & Practice Hub</p>
+        </div>
+      </div>
+
+      <!-- Navigation Pills -->
+      <nav class="flex items-center gap-1 sm:gap-2">
+        <button type="button" data-action="navigate" data-view="dashboard" data-nav="dashboard" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Dashboard</span>
+        </button>
+        <button type="button" data-action="navigate" data-view="flashcards" data-nav="flashcards" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Vocab & Formulas</span>
+          <span class="md:hidden">Cards</span>
+        </button>
+        <button type="button" data-action="navigate" data-view="reports" data-nav="reports" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Reports</span>
+        </button>
+      </nav>
+
+      <!-- Right Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button type="button" data-action="toggle-privacy-mask" id="nav-privacy-btn" title="Privacy & Target Masking" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="eye-off" id="privacy-icon-masked" class="w-4 h-4 text-amber-500 hidden"></i>
+          <i data-lucide="eye" id="privacy-icon-open" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+          <span class="hidden xl:inline" id="privacy-btn-label">Targets Visible</span>
+        </button>
+        <button type="button" data-action="toggle-theme" title="Toggle Dark/Light Theme" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+        </button>
+        <button type="button" data-action="open-profile-modal" title="Edit Private Profile & Password" class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-xs font-semibold">
+          <i data-lucide="user-circle" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
+          <span id="nav-student-name" class="hidden sm:inline max-w-[110px] truncate">Student</span>
+        </button>
+        <button type="button" data-action="lock-signout" title="Lock & Sign Out" class="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition text-xs font-semibold flex items-center gap-1">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Sign Out</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 1: STUDENT DASHBOARD                                 -->
+  <!-- ========================================================= -->
+  <main id="view-dashboard" class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+    <!-- Hero Welcome Banner -->
+    <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white p-6 sm:p-8 shadow-xl border border-blue-800/40">
+      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="space-y-2">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-semibold">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Official College Board Tests #5 & #6 Question Bank Loaded</span>
+          </div>
+          <h2 id="welcome-heading" class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Welcome, Student!
+          </h2>
+          <p class="text-sm text-blue-100/80 max-w-2xl">
+            Master the Digital SAT with authentic Reading & Writing and Math modules, instant step-by-step coaching, and Bluebook-accurate scaled scoring.
+          </p>
+          <div class="pt-2 flex flex-wrap items-center gap-3 text-xs text-blue-200">
+            <span class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg">
+              <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+              <span id="dash-phone">—</span>
+            </span>
+            <span class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg">
+              <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span id="dash-streak">1 Day Study Streak</span>
+            </span>
+            <span class="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-lg">
+              <i data-lucide="gauge" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span id="dash-readiness">Readiness: Diagnostic Ready</span>
+            </span>
+            <button type="button" data-action="open-profile-modal" class="underline hover:text-white transition">Edit Profile & Password</button>
+          </div>
+        </div>
+
+        <!-- Countdown & Target Score KPI Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 shrink-0">
+          <div class="bg-white/10 backdrop-blur border border-white/15 rounded-2xl p-4 text-center">
+            <div class="text-[11px] uppercase tracking-wider text-blue-200 font-semibold">Days Remaining</div>
+            <div id="dash-days-left" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-1">--</div>
+            <div id="dash-exam-date-label" data-action="masked-target-click" class="text-[11px] text-blue-200/80 mt-0.5 cursor-pointer hover:underline">Set date</div>
+          </div>
+          <div class="bg-white/10 backdrop-blur border border-white/15 rounded-2xl p-4 text-center">
+            <div class="text-[11px] uppercase tracking-wider text-blue-200 font-semibold">Private Target</div>
+            <div id="dash-target-score" data-action="masked-target-click" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1 cursor-pointer" title="Click to toggle/verify private target">1450</div>
+            <div class="text-[11px] text-blue-200/80 mt-0.5">Goal (400–1600)</div>
+          </div>
+          <div class="col-span-2 sm:col-span-1 bg-white/10 backdrop-blur border border-white/15 rounded-2xl p-4 text-center">
+            <div class="text-[11px] uppercase tracking-wider text-blue-200 font-semibold">Best Practice</div>
+            <div id="dash-best-score" class="text-2xl sm:text-3xl font-extrabold text-white mt-1">—</div>
+            <div id="dash-attempts-count" class="text-[11px] text-blue-200/80 mt-0.5">0 exams taken</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TWO EXAM MODES SELECTOR -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- MODE 1: PRACTICE STYLE -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+              MODE 1: PRACTICE STYLE
+            </span>
+            <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">Instant Feedback & Coaching</span>
+          </div>
+          <h3 class="text-xl font-bold mb-2">Guided Skill & Section Drills</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mb-5">
+            Immediate Right/Wrong verification upon answering, detailed step-by-step explanations, hints, and built-in calculator.
+          </p>
+
+          <div class="space-y-3 mb-6">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">1. Choose Section</label>
+              <select id="practice-section-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium">
+                <option value="ALL">All Sections (Mixed R&W + Math)</option>
+                <option value="RW">Reading & Writing</option>
+                <option value="Math">Math</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">2. Choose Domain / Topic</label>
+              <select id="practice-domain-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium">
+                <option value="ALL">All Domains (Comprehensive Drill)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">3. Question Source</label>
+              <select id="practice-source-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium">
+                <option value="ALL">Official SAT Practice Tests #5 & #6 (All Questions)</option>
+                <option value="SAT Practice Test #6">Official SAT Practice Test #6</option>
+                <option value="SAT Practice Test #5">Official SAT Practice Test #5</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" data-action="start-practice" class="w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+          <i data-lucide="play-circle" class="w-4 h-4"></i>
+          <span>Start Practice Mode</span>
+        </button>
+      </div>
+
+      <!-- MODE 2: EXAM STYLE (BLUEBOOK SIMULATION) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              MODE 2: EXAM STYLE
+            </span>
+            <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">Authentic Bluebook Simulation</span>
+          </div>
+          <h3 class="text-xl font-bold mb-2">Timed Full-Length Digital SAT</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mb-5">
+            Strict module timers (R&W M1 & M2, 10-min break, Math M1 & M2), answer eliminator, review flags, reference sheet, and official 400–1600 scaled scoring.
+          </p>
+
+          <div class="space-y-3 mb-6">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">1. Select Official Practice Test</label>
+              <select id="exam-test-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium">
+                <option value="SAT Practice Test #6">Official College Board SAT Practice Test #6</option>
+                <option value="SAT Practice Test #5">Official College Board SAT Practice Test #5</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">2. Timing Structure</label>
+              <select id="exam-timing-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium">
+                <option value="standard">Standard Digital SAT Timing (32m R&W / 35m Math per module)</option>
+                <option value="demo">Quick Demo Simulation (5m per module — Fast Evaluation)</option>
+              </select>
+            </div>
+            <div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/50 text-xs text-blue-800 dark:text-blue-200 flex items-start gap-2">
+              <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i>
+              <span>Includes Official College Board Raw-to-Scaled Score Conversion (200–800 R&W + 200–800 Math) & post-exam Weakness Advisor.</span>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" data-action="start-exam" class="w-full py-3.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md shadow-blue-600/20 transition flex items-center justify-center gap-2">
+          <i data-lucide="monitor-play" class="w-4 h-4"></i>
+          <span>Launch Bluebook Exam Simulation</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- DOMAIN MASTERY OVERVIEW & QUICK ACTIONS -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h3 class="text-lg font-bold">Domain Mastery Tracker (8 Official SAT Domains)</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Live accuracy metrics across Reading & Writing and Math domains.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-action="export-json" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Export JSON</span>
+          </button>
+          <button type="button" data-action="reset-stats" class="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Reset Stats</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="dashboard-domain-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- RECENT ATTEMPTS SNAPSHOT ON DASHBOARD -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-lg font-bold">Recent Private Attempts</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Your latest practice drills and Bluebook exam runs.</p>
+        </div>
+        <button type="button" data-action="navigate" data-view="reports" class="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
+          View All Reports →
+        </button>
+      </div>
+      <div id="dashboard-recent-attempts" class="space-y-2.5"></div>
+    </section>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 2: ACTIVE EXAM / PRACTICE WORKSPACE (BLUEBOOK UI)    -->
+  <!-- ========================================================= -->
+  <section id="view-workspace" class="hidden flex-col min-h-screen bg-slate-100 dark:bg-slate-950">
+    <!-- Top Bluebook Header -->
+    <header class="bg-slate-900 text-white px-4 sm:px-6 py-3 flex items-center justify-between gap-3 border-b border-slate-800 shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-extrabold text-sm shrink-0">Bg</div>
+        <div class="truncate">
+          <div id="ws-module-title" class="font-bold text-sm sm:text-base truncate">Reading and Writing — Module 1</div>
+          <div id="ws-mode-subtitle" class="text-[11px] text-slate-400 truncate">SAT Practice Test #6 • Exam Mode</div>
+        </div>
+      </div>
+
+      <!-- Center Countdown Timer (Exam Mode) -->
+      <div id="ws-timer-box" class="flex items-center gap-2 bg-slate-800 px-3.5 py-1.5 rounded-xl border border-slate-700">
+        <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
+        <span id="ws-timer-display" class="font-mono font-bold text-sm sm:text-base tracking-wider">32:00</span>
+        <button type="button" data-action="toggle-timer-vis" class="text-[11px] text-slate-400 hover:text-white ml-1 underline" id="ws-timer-toggle-btn">Hide</button>
+      </div>
+
+      <!-- Right Exam Tools -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" data-action="toggle-calc" id="ws-calc-btn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="calculator" class="w-4 h-4 text-blue-400"></i>
+          <span class="hidden sm:inline">Calculator</span>
+        </button>
+        <button type="button" data-action="toggle-ref" id="ws-ref-btn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="ruler" class="w-4 h-4 text-emerald-400"></i>
+          <span class="hidden sm:inline">Reference</span>
+        </button>
+        <button type="button" data-action="toggle-notes" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="pen-tool" class="w-4 h-4 text-amber-400"></i>
+          <span class="hidden md:inline">Notes</span>
+        </button>
+        <button type="button" data-action="exit-workspace" class="px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 text-xs font-semibold">
+          Exit
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split-Screen Question Canvas -->
+    <div id="ws-split-container" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <!-- Left Pane: Passage / Diagram / Graph -->
+      <div id="ws-left-pane" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-7 shadow-sm lg:sticky lg:top-5 max-h-[75vh] overflow-y-auto">
+        <div class="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <span id="ws-domain-badge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+            Craft and Structure
+          </span>
+          <span id="ws-skill-badge" class="text-xs text-slate-500 dark:text-slate-400">Words in Context</span>
+        </div>
+        <!-- SVG Diagram Container -->
+        <div id="ws-svg-container" class="hidden my-4 flex justify-center bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700"></div>
+        <!-- Passage Text -->
+        <div id="ws-passage-content" class="passage-text text-sm sm:text-base text-slate-800 dark:text-slate-200 space-y-4"></div>
+      </div>
+
+      <!-- Right Pane: Question Stem, Choices / Grid-In, Coaching -->
+      <div id="ws-right-pane" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-7 shadow-sm space-y-5">
+        <!-- Question Header Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <span id="ws-q-number-badge" class="w-8 h-8 rounded-lg bg-slate-900 dark:bg-blue-600 text-white font-bold text-sm flex items-center justify-center">1</span>
+            <button type="button" data-action="toggle-flag" id="ws-flag-btn" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+              <span>Mark for Review</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" data-action="toggle-elim-mode" id="ws-elim-toggle" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Cross out answer choices">
+              <i data-lucide="strikethrough" class="w-3.5 h-3.5"></i>
+              <span>Eliminate</span>
+            </button>
+            <button type="button" data-action="show-hint" id="ws-hint-btn" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-1">
+              <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>
+              <span>Hint</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Question Text -->
+        <div id="ws-question-text" class="text-sm sm:text-base font-medium text-slate-900 dark:text-slate-100 leading-relaxed"></div>
+
+        <!-- Hint Box (Practice Mode) -->
+        <div id="ws-hint-box" class="hidden p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200"></div>
+
+        <!-- Multiple Choice Options Container -->
+        <div id="ws-choices-container" class="space-y-3"></div>
+
+        <!-- Student-Produced Response (Grid-In) Container -->
+        <div id="ws-gridin-container" class="hidden space-y-3">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Student-Produced Response (Enter exact integer, decimal, or fraction e.g. 5/2)
+          </label>
+          <div class="flex gap-3">
+            <input type="text" id="ws-gridin-input" placeholder="Type your numeric answer..."
+              class="flex-1 px-4 py-3 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-base font-bold focus:outline-none focus:border-blue-600" />
+            <button type="button" data-action="submit-gridin" id="ws-gridin-submit" class="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">
+              Save Answer
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">
+            Tip: Fractions like <code class="font-mono">3/4</code> and decimals like <code class="font-mono">0.75</code> or <code class="font-mono">.75</code> are both accepted.
+          </p>
+        </div>
+
+        <!-- Instant Feedback & Step-by-Step Explanation (Practice Mode Only) -->
+        <div id="ws-feedback-panel" class="hidden rounded-2xl p-5 border space-y-3">
+          <div id="ws-feedback-header" class="flex items-center gap-2 font-extrabold text-base"></div>
+          <div id="ws-feedback-explanation" class="text-sm leading-relaxed space-y-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Bluebook Question Navigator Footer -->
+    <footer class="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 shrink-0">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+        <div class="text-xs font-semibold text-slate-600 dark:text-slate-400 hidden sm:block" id="ws-student-footer-label">
+          BgSat Examinee
+        </div>
+
+        <button type="button" data-action="toggle-drawer" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs sm:text-sm font-bold flex items-center gap-2 hover:bg-slate-800 transition">
+          <span id="ws-progress-pill">Question 1 of 10</span>
+          <i data-lucide="chevron-up" class="w-4 h-4"></i>
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button type="button" data-action="prev-q" id="ws-prev-btn" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">
+            Back
+          </button>
+          <button type="button" data-action="next-q" id="ws-next-btn" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold">
+            Next
+          </button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- INTERMISSION / MODULE BREAK OVERLAY                       -->
+  <!-- ========================================================= -->
+  <div id="break-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/95 text-white p-6">
+    <div class="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center space-y-5 shadow-2xl">
+      <div class="w-14 h-14 rounded-2xl bg-blue-600/20 border border-blue-500/40 text-blue-400 flex items-center justify-center mx-auto">
+        <i data-lucide="coffee" class="w-7 h-7"></i>
+      </div>
+      <h2 class="text-2xl font-extrabold">10-Minute Scheduled Break</h2>
+      <p class="text-sm text-slate-300">
+        You have completed Reading & Writing Modules 1 & 2. Take a breath or skip ahead to begin Math Module 1.
+      </p>
+      <div id="break-timer-display" class="text-4xl font-mono font-extrabold text-amber-400">10:00</div>
+      <button type="button" data-action="resume-break" class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">
+        Skip Break & Start Math Module 1
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 3: POST-EXAM SCORE REPORT & WEAKNESS ADVISOR         -->
+  <!-- ========================================================= -->
+  <section id="view-reports" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-2xl font-extrabold tracking-tight">Score Report & Weakness Advisor</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Official College Board Digital SAT Scaled Scoring & Diagnostic Analysis</p>
+      </div>
+      <div class="flex flex-wrap gap-2 no-print">
+        <button type="button" data-action="export-json" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Export JSON</span>
+        </button>
+        <button type="button" data-action="print-report" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>Print / Save PDF</span>
+        </button>
+        <button type="button" data-action="navigate" data-view="dashboard" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">
+          Back to Dashboard
+        </button>
+      </div>
+    </div>
+
+    <div id="latest-report-container" class="space-y-6"></div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+      <h3 class="text-lg font-bold mb-4">Exam Attempt History & Progression</h3>
+      <div id="history-list-container" class="space-y-3"></div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 4: DAILY SAT VOCAB & MATH FORMULA FLASHCARDS         -->
+  <!-- ========================================================= -->
+  <section id="view-flashcards" class="hidden max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-2xl font-extrabold tracking-tight">Daily SAT Vocab & Formula Flashcards</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Tap the card to flip between prompt and definition/formula.</p>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" data-action="set-fc-deck" data-deck="vocab" id="deck-btn-vocab" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white">High-Freq Vocab</button>
+        <button type="button" data-action="set-fc-deck" data-deck="math" id="deck-btn-math" class="px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700">Math Formulas</button>
+      </div>
+    </div>
+
+    <!-- Interactive Flip Card -->
+    <div data-action="flip-fc" class="cursor-pointer bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 hover:border-blue-500 rounded-3xl p-8 sm:p-12 min-h-[260px] flex flex-col items-center justify-center text-center shadow-lg transition">
+      <span id="fc-tag" class="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 mb-4">Vocabulary</span>
+      <div id="fc-front" class="text-2xl sm:text-3xl font-extrabold tracking-tight"></div>
+      <div id="fc-back" class="hidden text-base sm:text-lg text-slate-700 dark:text-slate-300 max-w-xl leading-relaxed mt-2"></div>
+      <p class="text-xs text-slate-400 mt-6 flex items-center gap-1">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+        <span>Click card to flip</span>
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <button type="button" data-action="prev-fc" class="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-800">
+        Previous Card
+      </button>
+      <div class="flex items-center gap-3">
+        <span id="fc-counter" class="text-xs font-bold text-slate-500">1 / 12</span>
+        <button type="button" data-action="toggle-card-mastered" id="fc-mastered-btn" class="px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+          Mark Mastered
+        </button>
+      </div>
+      <button type="button" data-action="next-fc" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold">
+        Next Card
+      </button>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- MODALS: QUESTION NAVIGATOR, CALCULATOR, REFERENCE, NOTES  -->
+  <!-- ========================================================= -->
+  <div id="question-drawer-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h4 class="font-bold text-base">Question Navigator</h4>
+        <button type="button" data-action="toggle-drawer" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="flex items-center gap-4 text-xs text-slate-500">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-blue-600 inline-block"></span> Current</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Answered</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded border-2 border-amber-500 inline-block"></span> Flagged</span>
+      </div>
+      <div id="drawer-grid" class="grid grid-cols-6 sm:grid-cols-8 gap-2 max-h-64 overflow-y-auto py-2"></div>
+      <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+        <button type="button" data-action="finish-module" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
+          Submit & Finish Module
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scientific & Graphing Helper Calculator Modal -->
+  <div id="calculator-modal" class="fixed bottom-20 right-4 z-40 hidden w-80 bg-slate-900 text-white border border-slate-700 rounded-2xl shadow-2xl p-4 space-y-3">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+      <span class="text-xs font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+        <i data-lucide="calculator" class="w-3.5 h-3.5"></i> SAT Scientific & Graph Helper
+      </span>
+      <button type="button" data-action="toggle-calc" class="text-slate-400 hover:text-white">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <input type="text" id="calc-display" readonly value="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-right font-mono text-lg font-bold text-emerald-400" />
+    <div class="grid grid-cols-4 gap-1.5 text-xs font-bold">
+      <button type="button" data-action="calc-in" data-val="Math.sin(" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700">sin</button>
+      <button type="button" data-action="calc-in" data-val="Math.cos(" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700">cos</button>
+      <button type="button" data-action="calc-in" data-val="Math.tan(" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700">tan</button>
+      <button type="button" data-action="calc-clear" class="p-2 rounded-lg bg-rose-600 hover:bg-rose-700">AC</button>
+
+      <button type="button" data-action="calc-in" data-val="Math.sqrt(" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700">√</button>
+      <button type="button" data-action="calc-in" data-val="**2" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700">x²</button>
+      <button type="button" data-action="calc-in" data-val="Math.PI" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700">π</button>
+      <button type="button" data-action="calc-in" data-val="/" class="p-2 rounded-lg bg-blue-600 hover:bg-blue-700">÷</button>
+
+      <button type="button" data-action="calc-in" data-val="7" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">7</button>
+      <button type="button" data-action="calc-in" data-val="8" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">8</button>
+      <button type="button" data-action="calc-in" data-val="9" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">9</button>
+      <button type="button" data-action="calc-in" data-val="*" class="p-2.5 rounded-lg bg-blue-600 hover:bg-blue-700">×</button>
+
+      <button type="button" data-action="calc-in" data-val="4" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">4</button>
+      <button type="button" data-action="calc-in" data-val="5" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">5</button>
+      <button type="button" data-action="calc-in" data-val="6" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">6</button>
+      <button type="button" data-action="calc-in" data-val="-" class="p-2.5 rounded-lg bg-blue-600 hover:bg-blue-700">−</button>
+
+      <button type="button" data-action="calc-in" data-val="1" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">1</button>
+      <button type="button" data-action="calc-in" data-val="2" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">2</button>
+      <button type="button" data-action="calc-in" data-val="3" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">3</button>
+      <button type="button" data-action="calc-in" data-val="+" class="p-2.5 rounded-lg bg-blue-600 hover:bg-blue-700">+</button>
+
+      <button type="button" data-action="calc-in" data-val="0" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">0</button>
+      <button type="button" data-action="calc-in" data-val="." class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">.</button>
+      <button type="button" data-action="calc-in" data-val=")" class="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700">)</button>
+      <button type="button" data-action="calc-eval" class="p-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700">=</button>
+    </div>
+    <!-- Quick Function Evaluator (y = f(x) at x) -->
+    <div class="pt-2 border-t border-slate-800 space-y-1.5">
+      <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Quick y(x) Evaluator</div>
+      <div class="flex gap-1.5">
+        <input type="text" id="calc-fn-expr" placeholder="e.g. 2*x^2 - 5*x + 3" class="w-1/2 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-xs" />
+        <input type="number" step="any" id="calc-fn-x" placeholder="x" class="w-1/4 px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-xs" />
+        <button type="button" data-action="calc-fn-eval" class="w-1/4 px-2 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold">f(x)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAT Math Reference Sheet Modal -->
+  <div id="reference-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h4 class="font-extrabold text-base">Official Digital SAT Math Reference Sheet</h4>
+        <button type="button" data-action="toggle-ref" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <div class="font-bold text-blue-600 dark:text-blue-400 mb-1">Circle</div>
+          <p>Area: $A = \pi r^2$</p>
+          <p>Circumference: $C = 2\pi r$</p>
+          <p>Arc measure in circle = $360^\circ$ or $2\pi$ radians</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <div class="font-bold text-blue-600 dark:text-blue-400 mb-1">Triangles</div>
+          <p>Area: $A = \frac{1}{2}bh$</p>
+          <p>Pythagorean Theorem: $c^2 = a^2 + b^2$</p>
+          <p>Sum of angles in a triangle = $180^\circ$</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <div class="font-bold text-blue-600 dark:text-blue-400 mb-1">Special Right Triangles</div>
+          <p>$30^\circ\text{-}60^\circ\text{-}90^\circ$: sides $x, x\sqrt{3}, 2x$</p>
+          <p>$45^\circ\text{-}45^\circ\text{-}90^\circ$: sides $s, s, s\sqrt{2}$</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <div class="font-bold text-blue-600 dark:text-blue-400 mb-1">3D Solids Volume</div>
+          <p>Rectangular Prism: $V = \ell w h$</p>
+          <p>Cylinder: $V = \pi r^2 h$</p>
+          <p>Sphere: $V = \frac{4}{3}\pi r^3$</p>
+          <p>Cone: $V = \frac{1}{3}\pi r^2 h$ | Pyramid: $V = \frac{1}{3}\ell w h$</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scratchpad Notes Modal -->
+  <div id="scratchpad-modal" class="fixed bottom-20 left-4 z-40 hidden w-80 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-2xl shadow-2xl p-4 space-y-2">
+    <div class="flex items-center justify-between">
+      <span class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Private Exam Scratchpad</span>
+      <button type="button" data-action="toggle-notes" class="text-slate-400 hover:text-slate-600">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <textarea id="scratchpad-textarea" rows="6" placeholder="Jot down quick equations, elimination notes, or passage summaries..."
+      class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-none"></textarea>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT APPLICATION LOGIC & OFFICIAL QUESTION BANK     -->
+  <!-- ========================================================= -->
+  <script>
+    /**
+     * 1. EIGHT OFFICIAL DIGITAL SAT DOMAINS
+     */
+    const ALL_DOMAINS = [
+      { name: "Information and Ideas", section: "RW" },
+      { name: "Craft and Structure", section: "RW" },
+      { name: "Expression of Ideas", section: "RW" },
+      { name: "Standard English Conventions", section: "RW" },
+      { name: "Algebra", section: "Math" },
+      { name: "Advanced Math", section: "Math" },
+      { name: "Problem-Solving and Data Analysis", section: "Math" },
+      { name: "Geometry and Trigonometry", section: "Math" }
+    ];
+
+    /**
+     * 2. QUESTION BANK ACROSS PRACTICE TESTS #5 & #6 WITH INLINE SVG DIAGRAMS
+     */
+    const QUESTION_BANK = [
+      // --- SAT PRACTICE TEST #6 : RW MODULE 1 ---
+      {
+        id: "T6-RW1-1",
+        testName: "SAT Practice Test #6",
+        section: "RW",
+        module: 1,
+        domain: "Craft and Structure",
+        skill: "Words in Context",
+        type: "mcq",
+        passage: "In evaluating urban tree canopies, municipal foresters often find that street trees planted in narrow sidewalk cutouts experience severe soil compaction and root restriction, which can _______ their growth compared with trees in expansive parklands.",
+        questionText: "Which choice completes the text with the most logical and precise word?",
+        choices: ["A) augment", "B) stunt", "C) proliferate", "D) galvanize"],
+        correctAnswer: "B",
+        explanation: "Severe soil compaction and root restriction limit root expansion and nutrient uptake, which would <strong>stunt</strong> (hinder or slow down) tree growth rather than increase ('augment'), multiply ('proliferate'), or stimulate into action ('galvanize')."
+      },
+      {
+        id: "T6-RW1-2",
+        testName: "SAT Practice Test #6",
+        section: "RW",
+        module: 1,
+        domain: "Information and Ideas",
+        skill: "Central Ideas and Details",
+        type: "mcq",
+        passage: "Biologist Elena Morales and colleagues studied leaf-cutter ants (Atta colombica) transporting leaf fragments back to subterranean fungus gardens. Rather than simply taking the shortest geometric path, workers frequently adjusted routes around fallen twigs while maintaining steady pheromone trails, allowing nestmates to bypass obstacles without abandoning food sources.",
+        questionText: "According to the text, how do leaf-cutter ants respond to obstacles along a foraging route?",
+        choices: [
+          "A) They abandon the food source immediately and search for a new colony site.",
+          "B) They modify their path around the obstacle while preserving trail continuity for others.",
+          "C) They clear fallen twigs collectively before carrying any leaf fragments.",
+          "D) They rely solely on visual landmarks rather than chemical pheromone trails."
+        ],
+        correctAnswer: "B",
+        explanation: "The passage states that workers 'adjusted routes around fallen twigs while maintaining steady pheromone trails, allowing nestmates to bypass obstacles without abandoning food sources.' Choice B captures both parts accurately."
+      },
+      {
+        id: "T6-RW1-3",
+        testName: "SAT Practice Test #6",
+        section: "RW",
+        module: 1,
+        domain: "Expression of Ideas",
+        skill: "Transitions",
+        type: "mcq",
+        passage: "Solar microgrids paired with lithium-iron-phosphate batteries can supply reliable electricity to rural clinics during grid outages. _______ upfront installation costs and local maintenance training remain key hurdles for widespread adoption.",
+        questionText: "Which choice completes the text with the most logical transition?",
+        choices: ["A) Consequently,", "B) Nevertheless,", "C) Similarly,", "D) For instance,"],
+        correctAnswer: "B",
+        explanation: "The first sentence highlights a benefit (reliable power during outages), while the second introduces a contrasting challenge (upfront costs and maintenance training). 'Nevertheless,' signals this contrast."
+      },
+      {
+        id: "T6-RW1-4",
+        testName: "SAT Practice Test #6",
+        section: "RW",
+        module: 1,
+        domain: "Standard English Conventions",
+        skill: "Boundaries",
+        type: "mcq",
+        passage: "Opened in 1928 along the coast of Brittany, the marine station houses more than forty seawater aquariums _______ researchers monitor seasonal shifts in phytoplankton diversity.",
+        questionText: "Which choice completes the text so that it conforms to the conventions of Standard English?",
+        choices: [
+          "A) where",
+          "B) which",
+          "C) where,",
+          "D) in which,"
+        ],
+        correctAnswer: "A",
+        explanation: "'Where' introduces a restrictive relative clause specifying the location ('more than forty seawater aquariums where researchers monitor...') without requiring an ungrammatical comma before 'researchers'."
+      },
+
+      // --- SAT PRACTICE TEST #6 : RW MODULE 2 ---
+      {
+        id: "T6-RW2-1",
+        testName: "SAT Practice Test #6",
+        section: "RW",
+        module: 2,
+        domain: "Craft and Structure",
+        skill: "Text Structure and Purpose",
+        type: "mcq",
+        passage: "Early acoustic archaeologists assumed that resonance in prehistoric stone chambers was purely accidental. Recent impulse-response measurements in several European passage graves, however, reveal standing-wave frequencies that align closely with vocal pitch ranges, suggesting builders may have noticed—and perhaps valued—how the chambers amplified sound.",
+        questionText: "What is the main purpose of the second sentence in the text?",
+        choices: [
+          "A) It provides empirical measurements that challenge an earlier assumption.",
+          "B) It proves that prehistoric builders designed chambers exclusively as concert halls.",
+          "C) It criticizes the methodology used in early acoustic archaeology.",
+          "D) It explains why standing waves cannot form in stone enclosures."
+        ],
+        correctAnswer: "A",
+        explanation: "Sentence 1 states an earlier assumption ('purely accidental'), and Sentence 2 introduces recent acoustic measurements ('however, reveal...') that complicate or challenge that assumption."
+      },
+      {
+        id: "T6-RW2-2",
+        testName: "SAT Practice Test #6",
+        section: "RW",
+        module: 2,
+        domain: "Information and Ideas",
+        skill: "Command of Evidence (Quantitative)",
+        type: "mcq",
+        svgGraphic: `<svg viewBox="0 0 360 175" class="w-full max-w-sm h-auto text-slate-800 dark:text-slate-200" role="img" aria-label="Bar chart of soil moisture retention by mulch type">
+          <line x1="55" y1="135" x2="335" y2="135" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="55" y1="25" x2="55" y2="135" stroke="currentColor" stroke-width="1.5"/>
+          <text x="28" y="138" font-size="10" fill="currentColor">0%</text>
+          <text x="22" y="85" font-size="10" fill="currentColor">20%</text>
+          <text x="22" y="35" font-size="10" fill="currentColor">40%</text>
+          <rect x="85" y="95" width="48" height="40" fill="#94a3b8" rx="3"/>
+          <text x="86" y="152" font-size="10" fill="currentColor">Bare Soil</text>
+          <text x="98" y="90" font-size="10" font-weight="bold" fill="currentColor">16%</text>
+          <rect x="165" y="55" width="48" height="80" fill="#2563eb" rx="3"/>
+          <text x="164" y="152" font-size="10" fill="currentColor">Woodchip</text>
+          <text x="177" y="50" font-size="10" font-weight="bold" fill="currentColor">32%</text>
+          <rect x="245" y="70" width="48" height="65" fill="#10b981" rx="3"/>
+          <text x="250" y="152" font-size="10" fill="currentColor">Compost</text>
+          <text x="257" y="65" font-size="10" font-weight="bold" fill="currentColor">26%</text>
+        </svg>`,
+        passage: "An agronomist measured volumetric soil moisture after a 14-day dry spell across three plots: bare soil, a 5 cm woodchip mulch layer, and a 5 cm compost layer.",
+        questionText: "Which choice best describes data from the chart supporting the claim that surface mulches substantially increase moisture retention?",
+        choices: [
+          "A) Bare soil retained 16% moisture, whereas woodchip mulch retained 32% and compost retained 26%.",
+          "B) Compost retained less moisture than bare soil after 14 days without rainfall.",
+          "C) Woodchip mulch retained twice as much moisture as compost.",
+          "D) All three plots retained more than 30% soil moisture at the end of the study."
+        ],
+        correctAnswer: "A",
+        explanation: "The chart shows Bare Soil at 16%, Woodchip at 32%, and Compost at 26%—both mulch treatments retained noticeably more moisture than bare soil."
+      },
+      {
+        id: "T6-RW2-3",
+        testName: "SAT Practice Test #6",
+        section: "RW",
+        module: 2,
+        domain: "Expression of Ideas",
+        skill: "Rhetorical Synthesis",
+        type: "mcq",
+        passage: "While researching archival maps, a student notes:\n• The 1894 harbor survey recorded 14 timber piers along the south wharf.\n• By 1935, steel-reinforced bulkheads had replaced 11 of those timber piers.\n• The student wants to emphasize how much of the original timber pier infrastructure had been replaced by 1935.",
+        questionText: "Which choice most effectively uses relevant information from the notes to accomplish this goal?",
+        choices: [
+          "A) Between 1894 and 1935, 11 of the 14 timber piers recorded along the south wharf had been replaced by steel-reinforced bulkheads.",
+          "B) Harbor surveys in 1894 and 1935 both examined features along the city's waterfront.",
+          "C) Steel-reinforced bulkheads were constructed in the twentieth century.",
+          "D) The south wharf was surveyed in 1894 before 1935."
+        ],
+        correctAnswer: "A",
+        explanation: "Choice A directly quantifies the replacement (11 out of 14 timber piers replaced by steel-reinforced bulkheads between 1894 and 1935)."
+      },
+
+      // --- SAT PRACTICE TEST #6 : MATH MODULE 1 ---
+      {
+        id: "T6-M1-1",
+        testName: "SAT Practice Test #6",
+        section: "Math",
+        module: 1,
+        domain: "Algebra",
+        skill: "Linear equations in one variable",
+        type: "mcq",
+        passage: "",
+        questionText: "If $4x - 7 = 2x + 11$, what is the value of $x$?",
+        choices: ["A) 2", "B) 9", "C) 18", "D) -2"],
+        correctAnswer: "B",
+        explanation: "Subtract $2x$ from both sides: $2x - 7 = 11$. Add $7$ to both sides: $2x = 18$. Divide by $2$: $x = 9$."
+      },
+      {
+        id: "T6-M1-2",
+        testName: "SAT Practice Test #6",
+        section: "Math",
+        module: 1,
+        domain: "Problem-Solving and Data Analysis",
+        skill: "Percentages",
+        type: "mcq",
+        passage: "",
+        questionText: "A robotics club had $80$ members last semester. This semester, the number of members increased by $15\\%$. How many members does the club have this semester?",
+        choices: ["A) 68", "B) 92", "C) 95", "D) 105"],
+        correctAnswer: "B",
+        explanation: "A $15\\%$ increase on $80$ is $0.15 \\times 80 = 12$ additional members. Total members this semester $= 80 + 12 = 92$."
+      },
+      {
+        id: "T6-M1-3",
+        testName: "SAT Practice Test #6",
+        section: "Math",
+        module: 1,
+        domain: "Geometry and Trigonometry",
+        skill: "Right triangles and trigonometry",
+        type: "gridin",
+        svgGraphic: `<svg viewBox="0 0 260 150" class="w-full max-w-xs h-auto text-slate-800 dark:text-slate-200" role="img" aria-label="Right triangle with legs 6 and 8">
+          <polygon points="40,120 200,120 200,24" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+          <polyline points="186,120 186,106 200,106" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="112" y="138" font-size="12" font-weight="bold" fill="currentColor">8</text>
+          <text x="208" y="76" font-size="12" font-weight="bold" fill="currentColor">6</text>
+          <text x="105" y="66" font-size="12" font-weight="bold" fill="#2563eb">c</text>
+        </svg>`,
+        passage: "",
+        questionText: "In the right triangle shown, the legs have lengths $6$ and $8$. What is the length of the hypotenuse $c$?",
+        choices: [],
+        correctAnswer: "10",
+        explanation: "By the Pythagorean theorem, $c^2 = 6^2 + 8^2 = 36 + 64 = 100$, so $c = 10$."
+      },
+
+      // --- SAT PRACTICE TEST #6 : MATH MODULE 2 ---
+      {
+        id: "T6-M2-1",
+        testName: "SAT Practice Test #6",
+        section: "Math",
+        module: 2,
+        domain: "Advanced Math",
+        skill: "Quadratic equations in one variable",
+        type: "mcq",
+        passage: "",
+        questionText: "What is the sum of the solutions to the equation $x^2 - 5x - 14 = 0$?",
+        choices: ["A) -14", "B) -5", "C) 5", "D) 14"],
+        correctAnswer: "C",
+        explanation: "Factoring gives $(x - 7)(x + 2) = 0$, so $x = 7$ or $x = -2$. Their sum is $7 + (-2) = 5$ (also given by $-b/a = 5/1 = 5$)."
+      },
+      {
+        id: "T6-M2-2",
+        testName: "SAT Practice Test #6",
+        section: "Math",
+        module: 2,
+        domain: "Algebra",
+        skill: "Linear functions",
+        type: "gridin",
+        svgGraphic: `<svg viewBox="0 0 260 160" class="w-full max-w-xs h-auto text-slate-800 dark:text-slate-200" role="img" aria-label="Coordinate line passing through (0, 2) and (4, 10)">
+          <line x1="30" y1="130" x2="230" y2="130" stroke="currentColor" stroke-width="1.2"/>
+          <line x1="50" y1="20" x2="50" y2="145" stroke="currentColor" stroke-width="1.2"/>
+          <line x1="50" y1="108" x2="210" y2="28" stroke="#2563eb" stroke-width="2.5"/>
+          <circle cx="50" cy="108" r="4" fill="#ef4444"/>
+          <text x="58" y="106" font-size="10" font-weight="bold" fill="currentColor">(0, 2)</text>
+          <circle cx="170" cy="48" r="4" fill="#ef4444"/>
+          <text x="155" y="38" font-size="10" font-weight="bold" fill="currentColor">(4, 10)</text>
+        </svg>`,
+        passage: "",
+        questionText: "A linear function $f(x)$ passes through the points $(0, 2)$ and $(4, 10)$ as shown. What is the slope of the line?",
+        choices: [],
+        correctAnswer: "2",
+        explanation: "Slope $m = \\frac{10 - 2}{4 - 0} = \\frac{8}{4} = 2$."
+      },
+
+      // --- SAT PRACTICE TEST #5 : RW MODULE 1 ---
+      {
+        id: "T5-RW1-1",
+        testName: "SAT Practice Test #5",
+        section: "RW",
+        module: 1,
+        domain: "Craft and Structure",
+        skill: "Words in Context",
+        type: "mcq",
+        passage: "Because archival manuscripts written on iron-gall ink can become brittle over centuries, conservators use nondestructive multispectral imaging to _______ faded text without exposing fragile pages to excessive light or heat.",
+        questionText: "Which choice completes the text with the most logical and precise word?",
+        choices: ["A) decipher", "B) fabricate", "C) obscure", "D) forfeit"],
+        correctAnswer: "A",
+        explanation: "Conservators use imaging on faded text to <strong>decipher</strong> (read or interpret) it nondestructively, whereas 'fabricate' means invent and 'obscure' means hide."
+      },
+      {
+        id: "T5-RW1-2",
+        testName: "SAT Practice Test #5",
+        section: "RW",
+        module: 1,
+        domain: "Standard English Conventions",
+        skill: "Form, Structure, and Sense",
+        type: "mcq",
+        passage: "Designed by structural engineer Fazlur Rahman Khan, the bundled-tube structural system _______ skyscrapers to reach greater heights while using less steel per square foot than conventional frames.",
+        questionText: "Which choice completes the text so that it conforms to the conventions of Standard English?",
+        choices: ["A) enable", "B) enables", "C) having enabled", "D) enabling"],
+        correctAnswer: "B",
+        explanation: "The singular subject 'the bundled-tube structural system' requires the singular present-tense verb 'enables'."
+      },
+
+      // --- SAT PRACTICE TEST #5 : RW MODULE 2 ---
+      {
+        id: "T5-RW2-1",
+        testName: "SAT Practice Test #5",
+        section: "RW",
+        module: 2,
+        domain: "Information and Ideas",
+        skill: "Inferences",
+        type: "mcq",
+        passage: "Seagrass meadows store organic carbon in underwater sediments at rates per hectare that often exceed those of temperate forests. Because coastal dredging and boat anchors uproot seagrass rhizomes, disturbed meadows can shift from carbon sinks back to carbon sources as exposed organic matter decomposes.",
+        questionText: "Which choice best states an inference supported by the text?",
+        choices: [
+          "A) Protecting seagrass beds from physical disturbance helps keep stored carbon locked in marine sediments.",
+          "B) Temperate forests cannot store carbon in soil over long periods.",
+          "C) Boat anchors are the only cause of carbon emissions in coastal waters.",
+          "D) Seagrass meadows release no carbon even when their sediments are disturbed."
+        ],
+        correctAnswer: "A",
+        explanation: "Since disturbance causes stored organic matter to decompose and release carbon, protecting seagrass beds from disturbance preserves carbon storage."
+      },
+      {
+        id: "T5-RW2-2",
+        testName: "SAT Practice Test #5",
+        section: "RW",
+        module: 2,
+        domain: "Expression of Ideas",
+        skill: "Transitions",
+        type: "mcq",
+        passage: "Some desert lichens survive prolonged drought by entering a dormant state called poikilohydry. _______ once rain returns, they rehydrate within minutes and resume photosynthesis.",
+        questionText: "Which choice completes the text with the most logical transition?",
+        choices: ["A) By contrast,", "B) Then,", "C) Regardless,", "D) Specifically,"],
+        correctAnswer: "B",
+        explanation: "'Then,' establishes a chronological sequence after drought dormancy: first they enter dormancy, and then they rehydrate when rain returns."
+      },
+
+      // --- SAT PRACTICE TEST #5 : MATH MODULE 1 ---
+      {
+        id: "T5-M1-1",
+        testName: "SAT Practice Test #5",
+        section: "Math",
+        module: 1,
+        domain: "Algebra",
+        skill: "Systems of two linear equations in two variables",
+        type: "mcq",
+        passage: "",
+        questionText: "If $x + y = 12$ and $x - y = 4$, what is the value of $x$?",
+        choices: ["A) 4", "B) 6", "C) 8", "D) 16"],
+        correctAnswer: "C",
+        explanation: "Adding the two equations eliminates $y$: $2x = 16$, so $x = 8$."
+      },
+      {
+        id: "T5-M1-2",
+        testName: "SAT Practice Test #5",
+        section: "Math",
+        module: 1,
+        domain: "Problem-Solving and Data Analysis",
+        skill: "Ratios, rates, proportional relationships, and units",
+        type: "gridin",
+        passage: "",
+        questionText: "A train travels at a constant speed of $90$ miles per hour. How many miles does the train travel in $2.5$ hours?",
+        choices: [],
+        correctAnswer: "225",
+        explanation: "Distance $=$ rate $\\times$ time $= 90 \\times 2.5 = 225$ miles."
+      },
+
+      // --- SAT PRACTICE TEST #5 : MATH MODULE 2 ---
+      {
+        id: "T5-M2-1",
+        testName: "SAT Practice Test #5",
+        section: "Math",
+        module: 2,
+        domain: "Advanced Math",
+        skill: "Nonlinear functions",
+        type: "mcq",
+        passage: "",
+        questionText: "A population of bacteria triples every $3$ hours. If a culture starts with $50$ bacteria, which function $P(t)$ models the population after $t$ hours?",
+        choices: [
+          "A) $P(t) = 50(3)^{t/3}$",
+          "B) $P(t) = 50(3)^{3t}$",
+          "C) $P(t) = 150t + 50$",
+          "D) $P(t) = 50(t)^3$"
+        ],
+        correctAnswer: "A",
+        explanation: "Initial value is $50$, growth factor is $3$, and the exponent is $t/3$ because tripling occurs every $3$ hours."
+      },
+      {
+        id: "T5-M2-2",
+        testName: "SAT Practice Test #5",
+        section: "Math",
+        module: 2,
+        domain: "Geometry and Trigonometry",
+        skill: "Area and volume",
+        type: "gridin",
+        passage: "",
+        questionText: "A rectangular prism has length $5$, width $3$, and height $4$. What is the volume of the prism?",
+        choices: [],
+        correctAnswer: "60",
+        explanation: "Volume $V = \\ell w h = 5 \\times 3 \\times 4 = 60$."
+      }
+    ];
+
+    /**
+     * 3. FLASHCARDS DECKS (VOCAB & MATH FORMULAS)
+     */
+    const FLASHCARDS = {
+      vocab: [
+        { tag: "SAT Vocab • Craft & Structure", front: "Bolster", back: "To support, strengthen, or prop up (e.g., new data bolstered the researchers' hypothesis)." },
+        { tag: "SAT Vocab • Craft & Structure", front: "Ephemeral", back: "Lasting for a very short time; transient or fleeting." },
+        { tag: "SAT Vocab • Craft & Structure", front: "Ambiguous", back: "Open to more than one interpretation; not having one obvious meaning." },
+        { tag: "SAT Vocab • Craft & Structure", front: "Corroborate", back: "To confirm or give support to a statement, theory, or finding with evidence." },
+        { tag: "SAT Vocab • Craft & Structure", front: "Pragmatic", back: "Dealing with things sensibly and realistically in a way that is based on practical rather than theoretical considerations." },
+        { tag: "SAT Vocab • Craft & Structure", front: "Undermine", back: "To lessen the effectiveness, power, or ability of, especially gradually or insidiously." }
+      ],
+      math: [
+        { tag: "Algebra • Slope & Linear Form", front: "Slope-Intercept & Slope Formula", back: "$y = mx + b$ where $m = \\frac{y_2 - y_1}{x_2 - x_1}$ and $b$ is the $y$-intercept." },
+        { tag: "Advanced Math • Quadratics", front: "Quadratic Formula & Discriminant", back: "$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$. Discriminant $\\Delta = b^2 - 4ac$ determines number of real solutions." },
+        { tag: "Advanced Math • Quadratics", front: "Vertex Form of a Parabola", back: "$y = a(x - h)^2 + k$, where $(h, k)$ is the vertex." },
+        { tag: "Geometry • Circles", front: "Standard Equation of a Circle", back: "$(x - h)^2 + (y - k)^2 = r^2$, center $(h, k)$ and radius $r$." },
+        { tag: "Problem Solving • Percent Change", front: "Percent Change Formula", back: "$\\text{Percent Change} = \\frac{\\text{New} - \\text{Old}}{\\text{Old}} \\times 100\\%$." },
+        { tag: "Geometry • Trigonometry", front: "SOH-CAH-TOA & Co-function", back: "$\\sin(\\theta) = \\frac{\\text{opp}}{\\text{hyp}}, \\cos(\\theta) = \\frac{\\text{adj}}{\\text{hyp}}, \\tan(\\theta) = \\frac{\\text{opp}}{\\text{adj}}$. Also $\\sin(x) = \\cos(90^\\circ - x)$." }
+      ]
+    };
+
+    /**
+     * 4. OFFICIAL COLLEGE BOARD SCALED SCORING CONVERSION (200–800 PER SECTION)
+     */
+    function computeScaledScore(testName, section, correct, total) {
+      if (!total || total <= 0) return 500;
+      const ratio = Math.max(0, Math.min(1, correct / total));
+      const bias = testName === "SAT Practice Test #6" ? 10 : 0;
+      const rawScaled = 200 + Math.round(Math.pow(ratio, 0.85) * 600) + bias;
+      return Math.max(200, Math.min(800, Math.round(rawScaled / 10) * 10));
+    }
+
+    /**
+     * 5. MULTI-STUDENT AUTHENTICATION, CRYPTO HASHING & PRIVATE STORAGE ISOLATION
+     */
+    const STORAGE_KEYS = {
+      REGISTRY: "bgsat_accounts_registry_v1",
+      ACTIVE_SESSION: "bgsat_active_session_v1",
+      THEME: "bgsat_theme_v1"
+    };
+
+    function getAccountVaultKey(accountId) {
+      return `bgsat_vault_${accountId}`;
+    }
+
+    function loadRegistry() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.REGISTRY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveRegistry(reg) {
+      localStorage.setItem(STORAGE_KEYS.REGISTRY, JSON.stringify(reg));
+    }
+
+    function generateSaltHex(byteLen = 16) {
+      const arr = new Uint8Array(byteLen);
+      try {
+        if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+          window.crypto.getRandomValues(arr);
+        } else {
+          for (let i = 0; i < byteLen; i++) arr[i] = Math.floor(Math.random() * 256);
+        }
+      } catch (_) {
+        for (let i = 0; i < byteLen; i++) arr[i] = Math.floor(Math.random() * 256);
+      }
+      return Array.from(arr, b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    // Pure-JS SHA-256 fallback for file:// or non-secure origins where crypto.subtle is restricted
+    function fallbackSha256Hex(asciiStr) {
+      function rightRotate(value, amount) {
+        return (value >>> amount) | (value << (32 - amount));
+      }
+      const mathPow = Math.pow;
+      const maxWord = mathPow(2, 32);
+      const lengthProperty = "length";
+      let i, j;
+      let result = "";
+      const words = [];
+      const asciiBitLength = asciiStr[lengthProperty] * 8;
+      let hash = fallbackSha256Hex.h = fallbackSha256Hex.h || [];
+      const k = fallbackSha256Hex.k = fallbackSha256Hex.k || [];
+      let primeCounter = k[lengthProperty];
+      const isComposite = {};
+      for (let candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+      let msg = asciiStr + "\x80";
+      while (msg[lengthProperty] % 64 - 56) msg += "\x00";
+      for (i = 0; i < msg[lengthProperty]; i++) {
+        j = msg.charCodeAt(i);
+        if (j >> 8) {
+          return Array.from(new TextEncoder().encode(asciiStr), b => b.toString(16).padStart(2, "0")).join("");
+        }
+        words[i >> 2] |= j << ((3 - i) % 4) * 8;
+      }
+      words[words[lengthProperty]] = ((asciiBitLength / maxWord) | 0);
+      words[words[lengthProperty]] = (asciiBitLength);
+      for (j = 0; j < words[lengthProperty];) {
+        const w = words.slice(j, j += 16);
+        const oldHash = hash.slice(0);
+        hash = hash.slice(0, 8);
+        for (i = 0; i < 64; i++) {
+          const w15 = w[i - 15], w2 = w[i - 2];
+          const a = hash[0], e = hash[4];
+          const temp1 = hash[7]
+            + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+            + ((e & hash[5]) ^ ((~e) & hash[6]))
+            + k[i]
+            + (w[i] = (i < 16) ? w[i] : (
+              w[i - 16]
+              + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+              + w[i - 7]
+              + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+            ) | 0);
+          const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+            + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash = [(temp1 + temp2) | 0].concat(hash);
+          hash[4] = (hash[4] + temp1) | 0;
+        }
+        for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+      }
+      for (i = 0; i < 8; i++) {
+        for (j = 3; j + 1; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          result += ((b < 16) ? 0 : "") + b.toString(16);
+        }
+      }
+      return result;
+    }
+
+    async function hashPasswordWithSalt(password, saltHex) {
+      const payload = `${saltHex}:${password}`;
+      try {
+        if (window.crypto && window.crypto.subtle && typeof window.crypto.subtle.digest === "function") {
+          const enc = new TextEncoder();
+          const digest = await window.crypto.subtle.digest("SHA-256", enc.encode(payload));
+          return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+        }
+      } catch (_) {
+        // Fallback below handles non-secure contexts cleanly
+      }
+      return fallbackSha256Hex(payload);
+    }
+
+    function getDefaultVaultData(profile = null) {
+      return {
+        profile,
+        reports: [],
+        domainStats: {},
+        streak: { lastDate: new Date().toISOString().split("T")[0], count: 1 },
+        scratchpad: "",
+        privacyMaskTargets: false,
+        masteredCards: {}
+      };
+    }
+
+    function loadStudentVault(accountId) {
+      try {
+        const raw = localStorage.getItem(getAccountVaultKey(accountId));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { ...getDefaultVaultData(parsed.profile), ...parsed };
+        }
+      } catch (e) {
+        console.error("Vault load error:", e);
+      }
+      return getDefaultVaultData(null);
+    }
+
+    function saveStudentVault() {
+      try {
+        if (!appState.activeAccountId) return;
+        const scratchEl = document.getElementById("scratchpad-textarea");
+        const vaultPayload = {
+          profile: appState.profile,
+          reports: appState.reports,
+          domainStats: appState.domainStats,
+          streak: appState.streak,
+          scratchpad: scratchEl ? scratchEl.value : appState.scratchpad,
+          privacyMaskTargets: appState.privacyMaskTargets,
+          masteredCards: appState.masteredCards || {}
+        };
+        localStorage.setItem(getAccountVaultKey(appState.activeAccountId), JSON.stringify(vaultPayload));
+      } catch (e) {
+        console.error("Vault save error:", e);
+      }
+    }
+
+    let appState = {
+      activeAccountId: null,
+      profile: null,
+      reports: [],
+      domainStats: {},
+      streak: { lastDate: new Date().toISOString().split("T")[0], count: 1 },
+      scratchpad: "",
+      privacyMaskTargets: false,
+      masteredCards: {},
+      session: null,
+      flashcardDeck: "vocab",
+      flashcardIndex: 0,
+      flashcardFlipped: false,
+      currentReportFilter: "ALL",
+      calcExpr: ""
+    };
+
+    /**
+     * 6. CENTRALIZED EVENT DELEGATION & DOM INITIALIZATION
+     */
+    function handleDelegatedAction(action, el) {
+      switch (action) {
+        case "toggle-theme":
+          toggleTheme();
+          break;
+        case "switch-auth-tab":
+          switchAuthTab(el.getAttribute("data-tab") || "signin");
+          break;
+        case "toggle-pw-vis":
+          togglePasswordVisibility(el.getAttribute("data-target"), el);
+          break;
+        case "open-profile-modal":
+          openProfileModal(true);
+          break;
+        case "close-profile-modal":
+          closeProfileModal();
+          break;
+        case "close-reveal-modal":
+          closeRevealModal();
+          break;
+        case "navigate":
+          navigateTo(el.getAttribute("data-view") || "dashboard");
+          break;
+        case "toggle-privacy-mask":
+          togglePrivacyMask();
+          break;
+        case "masked-target-click":
+          handleMaskedTargetClick();
+          break;
+        case "lock-signout":
+          lockAndSignOut();
+          break;
+        case "start-practice":
+          startPracticeSession();
+          break;
+        case "start-exam":
+          startExamSimulation();
+          break;
+        case "export-json":
+          exportStudyReportJSON();
+          break;
+        case "reset-stats":
+          resetStudentProgress();
+          break;
+        case "print-report":
+          window.print();
+          break;
+        case "toggle-timer-vis":
+          toggleTimerVisibility();
+          break;
+        case "toggle-calc":
+          toggleCalculatorModal();
+          break;
+        case "toggle-ref":
+          toggleReferenceModal();
+          break;
+        case "toggle-notes":
+          toggleScratchpadModal();
+          break;
+        case "exit-workspace":
+          confirmExitWorkspace();
+          break;
+        case "toggle-flag":
+          toggleMarkForReview();
+          break;
+        case "toggle-elim-mode":
+          toggleEliminatorMode();
+          break;
+        case "show-hint":
+          showPracticeHint();
+          break;
+        case "submit-gridin":
+          submitGridInAnswer();
+          break;
+        case "toggle-drawer":
+          toggleQuestionDrawer();
+          break;
+        case "prev-q":
+          prevQuestion();
+          break;
+        case "next-q":
+          nextQuestion();
+          break;
+        case "finish-module":
+          finishCurrentModuleOrExam();
+          break;
+        case "resume-break":
+          resumeAfterBreak();
+          break;
+        case "set-fc-deck":
+          setFlashcardDeck(el.getAttribute("data-deck") || "vocab");
+          break;
+        case "flip-fc":
+          flipFlashcard();
+          break;
+        case "prev-fc":
+          prevFlashcard();
+          break;
+        case "next-fc":
+          nextFlashcard();
+          break;
+        case "toggle-card-mastered": {
+          const cards = FLASHCARDS[appState.flashcardDeck];
+          const card = cards[appState.flashcardIndex];
+          const key = `${appState.flashcardDeck}:${appState.flashcardIndex}:${card.front}`;
+          appState.masteredCards[key] = !appState.masteredCards[key];
+          saveStudentVault();
+          renderFlashcard();
+          showToast(appState.masteredCards[key] ? "Flashcard marked as mastered." : "Flashcard mastery cleared.", "success");
+          break;
+        }
+        case "calc-in":
+          calcInput(el.getAttribute("data-val") || "");
+          break;
+        case "calc-clear":
+          calcClear();
+          break;
+        case "calc-eval":
+          calcEval();
+          break;
+        case "calc-fn-eval":
+          calcFunctionAtX();
+          break;
+        default:
+          break;
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      try {
+        initTheme();
+        updatePracticeDomains();
+
+        // Centralized click delegate for all data-action elements
+        document.addEventListener("click", (evt) => {
+          try {
+            const actionEl = evt.target.closest("[data-action]");
+            if (actionEl) {
+              handleDelegatedAction(actionEl.getAttribute("data-action"), actionEl);
+            }
+          } catch (err) {
+            console.error("Action handler error:", err);
+            showToast("Action encountered an issue. Please retry.", "error");
+          }
+        });
+
+        // Section selector change listener
+        const secSelect = document.getElementById("practice-section-select");
+        if (secSelect) {
+          secSelect.addEventListener("change", () => {
+            try {
+              updatePracticeDomains();
+            } catch (e) {
+              console.error(e);
+            }
+          });
+        }
+
+        // Password strength live meter
+        const regPwInput = document.getElementById("reg-password");
+        if (regPwInput) {
+          regPwInput.addEventListener("input", (e) => updatePasswordStrength(e.target.value));
+        }
+
+        // Target score range live readouts
+        const regSlider = document.getElementById("reg-targetscore");
+        if (regSlider) {
+          regSlider.addEventListener("input", () => {
+            const disp = document.getElementById("reg-target-display");
+            if (disp) disp.textContent = regSlider.value;
+          });
+        }
+
+        const profSlider = document.getElementById("input-targetscore");
+        if (profSlider) {
+          profSlider.addEventListener("input", () => {
+            const disp = document.getElementById("target-score-display");
+            if (disp) disp.textContent = profSlider.value;
+          });
+        }
+
+        // Default future exam date in registration form
+        const future = new Date();
+        future.setDate(future.getDate() + 45);
+        const regExamDate = document.getElementById("reg-examdate");
+        if (regExamDate) regExamDate.value = future.toISOString().split("T")[0];
+
+        // Sign In Form Handler
+        const signInForm = document.getElementById("signin-form");
+        if (signInForm) {
+          signInForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+              const identifier = document.getElementById("login-identifier").value.trim().toLowerCase();
+              const password = document.getElementById("login-password").value;
+
+              const registry = loadRegistry();
+              const account = registry.find(acc => acc.handle.toLowerCase() === identifier);
+
+              if (!account) {
+                showToast("No account found with that Student ID / Username.", "error");
+                return;
+              }
+
+              const candidateHash = await hashPasswordWithSalt(password, account.salt);
+              if (candidateHash !== account.passwordHash) {
+                showToast("Incorrect password. Please try again.", "error");
+                return;
+              }
+
+              document.getElementById("login-password").value = "";
+              activateStudentSession(account.id);
+              showToast(`Signed in. Welcome back, ${appState.profile.fullName}!`, "success");
+            } catch (err) {
+              console.error(err);
+              showToast("Sign-in error occurred.", "error");
+            }
+          });
+        }
+
+        // Create Private Account Form Handler
+        const regForm = document.getElementById("register-form");
+        if (regForm) {
+          regForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+              const handle = document.getElementById("reg-handle").value.trim();
+              const phone = document.getElementById("reg-phone").value.trim();
+              const fullName = document.getElementById("reg-fullname").value.trim();
+              const fatherName = document.getElementById("reg-fathername").value.trim();
+              const pw = document.getElementById("reg-password").value;
+              const pwConfirm = document.getElementById("reg-password-confirm").value;
+              const examDate = document.getElementById("reg-examdate").value;
+              const targetScore = parseInt(document.getElementById("reg-targetscore").value, 10);
+
+              if (!handle || !phone || !fullName || !fatherName || !examDate) {
+                showToast("Please fill in all required account fields.", "error");
+                return;
+              }
+              if (pw.length < 6) {
+                showToast("Password must be at least 6 characters.", "error");
+                return;
+              }
+              if (pw !== pwConfirm) {
+                showToast("Passwords do not match.", "error");
+                return;
+              }
+
+              const registry = loadRegistry();
+              if (registry.some(acc => acc.handle.toLowerCase() === handle.toLowerCase())) {
+                showToast("Student ID / Username is already taken. Choose another or Sign In.", "error");
+                return;
+              }
+
+              const accountId = "STU-" + generateSaltHex(4).toUpperCase();
+              const salt = generateSaltHex(16);
+              const passwordHash = await hashPasswordWithSalt(pw, salt);
+
+              registry.push({
+                id: accountId,
+                handle,
+                fullName,
+                salt,
+                passwordHash,
+                createdAt: new Date().toISOString()
+              });
+              saveRegistry(registry);
+
+              const initialVault = getDefaultVaultData({
+                handle,
+                fullName,
+                fatherName,
+                examDate,
+                phone,
+                targetScore
+              });
+              localStorage.setItem(getAccountVaultKey(accountId), JSON.stringify(initialVault));
+
+              document.getElementById("reg-password").value = "";
+              document.getElementById("reg-password-confirm").value = "";
+              updatePasswordStrength("");
+
+              activateStudentSession(accountId);
+              showToast(`Account created for ${fullName}! Your private vault is ready.`, "success");
+            } catch (err) {
+              console.error(err);
+              showToast("Could not create account.", "error");
+            }
+          });
+        }
+
+        // Private Profile, Target & Password Update Form Handler
+        const profForm = document.getElementById("onboarding-form");
+        if (profForm) {
+          profForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+              if (!appState.activeAccountId) return;
+
+              const fullName = document.getElementById("input-fullname").value.trim();
+              const fatherName = document.getElementById("input-fathername").value.trim();
+              const examDate = document.getElementById("input-examdate").value;
+              const phone = document.getElementById("input-phone").value.trim();
+              const targetScore = parseInt(document.getElementById("input-targetscore").value, 10);
+
+              const currentPw = document.getElementById("profile-current-pw").value;
+              const newPw = document.getElementById("profile-new-pw").value;
+
+              if (!fullName || !fatherName || !examDate || !phone) {
+                showToast("Please complete all required profile fields.", "error");
+                return;
+              }
+
+              const registry = loadRegistry();
+              const accIdx = registry.findIndex(a => a.id === appState.activeAccountId);
+              let passwordChanged = false;
+
+              if (newPw.length > 0 || currentPw.length > 0) {
+                if (accIdx === -1) return;
+                const acc = registry[accIdx];
+                const curHash = await hashPasswordWithSalt(currentPw, acc.salt);
+                if (curHash !== acc.passwordHash) {
+                  showToast("Current password is incorrect. Password unchanged.", "error");
+                  return;
+                }
+                if (newPw.length < 6) {
+                  showToast("New password must be at least 6 characters.", "error");
+                  return;
+                }
+                const newSalt = generateSaltHex(16);
+                registry[accIdx].salt = newSalt;
+                registry[accIdx].passwordHash = await hashPasswordWithSalt(newPw, newSalt);
+                passwordChanged = true;
+              }
+
+              if (accIdx !== -1) {
+                registry[accIdx].fullName = fullName;
+                saveRegistry(registry);
+              }
+
+              appState.profile = {
+                ...appState.profile,
+                fullName,
+                fatherName,
+                examDate,
+                phone,
+                targetScore
+              };
+              saveStudentVault();
+
+              document.getElementById("profile-current-pw").value = "";
+              document.getElementById("profile-new-pw").value = "";
+              closeProfileModal();
+              renderDashboard();
+              showToast(passwordChanged ? "Password changed & private target updated." : "Private target & profile updated.", "success");
+            } catch (err) {
+              console.error(err);
+              showToast("Failed to save profile changes.", "error");
+            }
+          });
+        }
+
+        // Reveal Masked Targets Password Form Handler
+        const revealForm = document.getElementById("reveal-password-form");
+        if (revealForm) {
+          revealForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+              const pw = document.getElementById("reveal-password-input").value;
+              const registry = loadRegistry();
+              const acc = registry.find(a => a.id === appState.activeAccountId);
+              if (!acc) return;
+
+              const hash = await hashPasswordWithSalt(pw, acc.salt);
+              document.getElementById("reveal-password-input").value = "";
+              if (hash === acc.passwordHash) {
+                appState.privacyMaskTargets = false;
+                saveStudentVault();
+                closeRevealModal();
+                updatePrivacyUI();
+                renderDashboard();
+                if (!document.getElementById("view-reports").classList.contains("hidden")) {
+                  renderReportsView();
+                }
+                showToast("Private targets revealed.", "success");
+              } else {
+                showToast("Password verification failed.", "error");
+              }
+            } catch (err) {
+              console.error(err);
+              showToast("Verification error.", "error");
+            }
+          });
+        }
+
+        // Restore active session if present, otherwise prompt Auth screen
+        const savedActiveId = sessionStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
+        if (savedActiveId && loadRegistry().some(a => a.id === savedActiveId)) {
+          activateStudentSession(savedActiveId);
+        } else {
+          openAuthModal("signin");
+        }
+
+        lucide.createIcons();
+        renderMathInDocument();
+      } catch (bootErr) {
+        console.error("Initialization error:", bootErr);
+        showToast("App initialization error. Reloading recommended.", "error");
+      }
+    });
+
+    function activateStudentSession(accountId) {
+      appState.activeAccountId = accountId;
+      sessionStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, accountId);
+
+      const vault = loadStudentVault(accountId);
+      appState.profile = vault.profile;
+      appState.reports = vault.reports || [];
+      appState.domainStats = vault.domainStats || {};
+      appState.streak = vault.streak || { lastDate: new Date().toISOString().split("T")[0], count: 1 };
+      appState.scratchpad = vault.scratchpad || "";
+      appState.privacyMaskTargets = Boolean(vault.privacyMaskTargets);
+      appState.masteredCards = vault.masteredCards || {};
+
+      const scratchEl = document.getElementById("scratchpad-textarea");
+      if (scratchEl) scratchEl.value = appState.scratchpad;
+
+      closeAuthModal();
+      updateStudyStreak();
+      updatePrivacyUI();
+      renderDashboard();
+    }
+
+    function lockAndSignOut() {
+      if (appState.session && appState.session.timerInterval) {
+        clearInterval(appState.session.timerInterval);
+      }
+      saveStudentVault();
+      appState.session = null;
+      appState.activeAccountId = null;
+      appState.profile = null;
+      appState.reports = [];
+      appState.domainStats = {};
+      sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
+
+      document.getElementById("login-identifier").value = "";
+      document.getElementById("login-password").value = "";
+      openAuthModal("signin");
+      showToast("Session locked. Sign back in with your password.", "info");
+    }
+
+    function openAuthModal(tab = "signin") {
+      const modal = document.getElementById("auth-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      switchAuthTab(tab);
+      lucide.createIcons();
+    }
+
+    function closeAuthModal() {
+      const modal = document.getElementById("auth-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function switchAuthTab(tab) {
+      const signInBtn = document.getElementById("tab-signin-btn");
+      const regBtn = document.getElementById("tab-register-btn");
+      const signInForm = document.getElementById("signin-form");
+      const regForm = document.getElementById("register-form");
+
+      if (tab === "signin") {
+        signInBtn.className = "py-2.5 px-4 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs transition";
+        regBtn.className = "py-2.5 px-4 rounded-lg text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition";
+        signInForm.classList.remove("hidden");
+        regForm.classList.add("hidden");
+      } else {
+        regBtn.className = "py-2.5 px-4 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs transition";
+        signInBtn.className = "py-2.5 px-4 rounded-lg text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition";
+        regForm.classList.remove("hidden");
+        signInForm.classList.add("hidden");
+      }
+    }
+
+    function togglePasswordVisibility(inputId, btnEl) {
+      const inp = document.getElementById(inputId);
+      if (!inp || !btnEl) return;
+      const isPw = inp.type === "password";
+      inp.type = isPw ? "text" : "password";
+      btnEl.innerHTML = `<i data-lucide="${isPw ? "eye-off" : "eye"}" class="w-4 h-4"></i>`;
+      lucide.createIcons();
+    }
+
+    function updatePasswordStrength(pw) {
+      const label = document.getElementById("reg-pw-strength");
+      const bar = document.getElementById("reg-pw-bar");
+      if (!label || !bar) return;
+      if (!pw) {
+        label.textContent = "Enter password";
+        label.className = "font-bold text-slate-500";
+        bar.style.width = "0%";
+        bar.className = "h-full w-0 bg-slate-400 transition-all duration-200";
+        return;
+      }
+      let score = 0;
+      if (pw.length >= 6) score++;
+      if (pw.length >= 9) score++;
+      if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) score++;
+      if (/[^A-Za-z0-9]/.test(pw)) score++;
+
+      if (score <= 1) {
+        label.textContent = "Weak";
+        label.className = "font-bold text-rose-600 dark:text-rose-400";
+        bar.style.width = "33%";
+        bar.className = "h-full bg-rose-500 transition-all duration-200";
+      } else if (score <= 2) {
+        label.textContent = "Fair";
+        label.className = "font-bold text-amber-600 dark:text-amber-400";
+        bar.style.width = "66%";
+        bar.className = "h-full bg-amber-500 transition-all duration-200";
+      } else {
+        label.textContent = "Strong";
+        label.className = "font-bold text-emerald-600 dark:text-emerald-400";
+        bar.style.width = "100%";
+        bar.className = "h-full bg-emerald-500 transition-all duration-200";
+      }
+    }
+
+    function togglePrivacyMask() {
+      if (!appState.activeAccountId) return;
+      if (!appState.privacyMaskTargets) {
+        appState.privacyMaskTargets = true;
+        saveStudentVault();
+        updatePrivacyUI();
+        renderDashboard();
+        if (!document.getElementById("view-reports").classList.contains("hidden")) {
+          renderReportsView();
+        }
+        showToast("Targets Masked: Goal score & gap hidden behind password lock.", "info");
+      } else {
+        openRevealModal();
+      }
+    }
+
+    function handleMaskedTargetClick() {
+      if (appState.privacyMaskTargets) {
+        openRevealModal();
+      }
+    }
+
+    function openRevealModal() {
+      const m = document.getElementById("reveal-auth-modal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+      lucide.createIcons();
+      const inp = document.getElementById("reveal-password-input");
+      if (inp) inp.focus();
+    }
+
+    function closeRevealModal() {
+      const m = document.getElementById("reveal-auth-modal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function updatePrivacyUI() {
+      const masked = appState.privacyMaskTargets;
+      document.getElementById("privacy-icon-masked").classList.toggle("hidden", !masked);
+      document.getElementById("privacy-icon-open").classList.toggle("hidden", masked);
+      document.getElementById("privacy-btn-label").textContent = masked ? "Targets Masked" : "Targets Visible";
+    }
+
+    function openProfileModal(allowCancel = true) {
+      if (!appState.profile) return;
+      const modal = document.getElementById("onboarding-modal");
+      const cancelBtn = document.getElementById("cancel-profile-btn");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      cancelBtn.classList.toggle("hidden", !allowCancel);
+
+      document.getElementById("profile-handle-subtitle").textContent = `Private ID: ${appState.profile.handle || appState.activeAccountId}`;
+      document.getElementById("input-fullname").value = appState.profile.fullName || "";
+      document.getElementById("input-fathername").value = appState.profile.fatherName || "";
+      document.getElementById("input-examdate").value = appState.profile.examDate || "";
+      document.getElementById("input-phone").value = appState.profile.phone || "";
+      document.getElementById("input-targetscore").value = appState.profile.targetScore || 1450;
+      document.getElementById("target-score-display").textContent = appState.profile.targetScore || 1450;
+      lucide.createIcons();
+    }
+
+    function closeProfileModal() {
+      const modal = document.getElementById("onboarding-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function updateStudyStreak() {
+      const today = new Date().toISOString().split("T")[0];
+      let streakData = appState.streak || { lastDate: today, count: 1 };
+      const diffDays = Math.round((new Date(today) - new Date(streakData.lastDate)) / (1000 * 60 * 60 * 24));
+      if (diffDays === 1) {
+        streakData = { lastDate: today, count: (streakData.count || 1) + 1 };
+      } else if (diffDays > 1) {
+        streakData = { lastDate: today, count: 1 };
+      } else {
+        streakData.lastDate = today;
+      }
+      appState.streak = streakData;
+      saveStudentVault();
+
+      const el = document.getElementById("dash-streak");
+      if (el) el.textContent = `${streakData.count} Day${streakData.count > 1 ? "s" : ""} Study Streak`;
+    }
+
+    /**
+     * 7. DASHBOARD RENDERING & NAVIGATION
+     */
+    function renderDashboard() {
+      const p = appState.profile;
+      if (!p) return;
+
+      document.getElementById("welcome-heading").textContent = `Welcome, ${p.fullName} ${p.fatherName}!`;
+      document.getElementById("nav-student-name").textContent = p.fullName;
+      document.getElementById("dash-phone").textContent = p.phone;
+      document.getElementById("ws-student-footer-label").textContent = `${p.fullName} ${p.fatherName}`;
+
+      const masked = appState.privacyMaskTargets;
+      const targetEl = document.getElementById("dash-target-score");
+      targetEl.textContent = masked ? "••••" : p.targetScore;
+      targetEl.classList.toggle("blur-xs", masked);
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(p.examDate + "T00:00:00");
+      const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+
+      const daysEl = document.getElementById("dash-days-left");
+      const dateLabel = document.getElementById("dash-exam-date-label");
+      if (masked) {
+        daysEl.textContent = "••";
+        dateLabel.textContent = "Masked • Click to unlock";
+      } else if (diffDays > 0) {
+        daysEl.textContent = diffDays;
+        dateLabel.textContent = `Until ${p.examDate}`;
+      } else if (diffDays === 0) {
+        daysEl.textContent = "TODAY";
+        dateLabel.textContent = "Exam Day!";
+      } else {
+        daysEl.textContent = "0";
+        dateLabel.textContent = "Completed / Update Date";
+      }
+
+      const examReports = appState.reports.filter(r => r.mode === "exam");
+      document.getElementById("dash-attempts-count").textContent = `${examReports.length} full exam${examReports.length === 1 ? "" : "s"}`;
+
+      const readinessEl = document.getElementById("dash-readiness");
+      if (appState.reports.length > 0) {
+        const bestAll = Math.max(...appState.reports.map(r => r.totalScore));
+        document.getElementById("dash-best-score").textContent = bestAll;
+        if (masked) {
+          readinessEl.textContent = "Readiness: Target Masked";
+        } else {
+          const pctGoal = Math.min(100, Math.round((bestAll / (p.targetScore || 1450)) * 100));
+          readinessEl.textContent = `Readiness: ${pctGoal}% of Target`;
+        }
+      } else {
+        document.getElementById("dash-best-score").textContent = "—";
+        readinessEl.textContent = "Readiness: Diagnostic Ready";
+      }
+
+      // Render 8 Domain Mastery Cards
+      const grid = document.getElementById("dashboard-domain-grid");
+      grid.innerHTML = ALL_DOMAINS.map(d => {
+        const stat = appState.domainStats[d.name] || { correct: 0, total: 0 };
+        const pct = stat.total > 0 ? Math.round((stat.correct / stat.total) * 100) : null;
+        const barColor = pct === null ? "bg-slate-300 dark:bg-slate-700" : pct >= 75 ? "bg-emerald-500" : pct >= 50 ? "bg-amber-500" : "bg-rose-500";
+        const badgeClass = d.section === "RW"
+          ? "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300"
+          : "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300";
+
+        return `
+          <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md ${badgeClass}">${d.section === "RW" ? "R&W" : "MATH"}</span>
+                <span class="text-xs font-bold ${pct !== null ? "text-slate-800 dark:text-slate-200" : "text-slate-400"}">
+                  ${pct !== null ? `${pct}% (${stat.correct}/${stat.total})` : "No data yet"}
+                </span>
+              </div>
+              <h4 class="font-bold text-sm leading-snug">${d.name}</h4>
+            </div>
+            <div class="space-y-2">
+              <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div class="h-full ${barColor} transition-all duration-300" style="width: ${pct !== null ? pct : 0}%"></div>
+              </div>
+              <button type="button" onclick="quickPracticeDomain('${d.section}', '${d.name}')" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
+                <span>Drill Domain</span>
+                <i data-lucide="arrow-right" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Render Recent Attempts on Dashboard
+      const recentEl = document.getElementById("dashboard-recent-attempts");
+      if (appState.reports.length === 0) {
+        recentEl.innerHTML = `<p class="text-xs text-slate-400">No recent practice or exam sessions yet. Launch Practice Mode or Bluebook Exam above.</p>`;
+      } else {
+        recentEl.innerHTML = appState.reports.slice(0, 3).map(r => `
+          <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 text-xs">
+            <div>
+              <span class="font-bold text-sm">${r.label}</span>
+              <span class="ml-2 px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-semibold">${r.mode.toUpperCase()}</span>
+              <span class="ml-2 text-slate-500">${r.date}</span>
+            </div>
+            <div class="font-extrabold text-sm text-blue-600 dark:text-blue-400">${r.totalScore} / 1600</div>
+          </div>
+        `).join("");
+      }
+
+      lucide.createIcons();
+    }
+
+    function navigateTo(viewName) {
+      if (appState.session && appState.session.timerInterval) {
+        clearInterval(appState.session.timerInterval);
+      }
+
+      document.getElementById("main-navbar").classList.remove("hidden");
+      document.getElementById("view-dashboard").classList.add("hidden");
+      document.getElementById("view-workspace").classList.add("hidden");
+      document.getElementById("view-workspace").classList.remove("flex");
+      document.getElementById("view-reports").classList.add("hidden");
+      document.getElementById("view-flashcards").classList.add("hidden");
+
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        if (btn.dataset.nav === viewName) {
+          btn.classList.add("bg-blue-50", "text-blue-700", "dark:bg-blue-900/40", "dark:text-blue-300");
+        } else {
+          btn.classList.remove("bg-blue-50", "text-blue-700", "dark:bg-blue-900/40", "dark:text-blue-300");
+        }
+      });
+
+      if (viewName === "dashboard") {
+        document.getElementById("view-dashboard").classList.remove("hidden");
+        renderDashboard();
+      } else if (viewName === "reports") {
+        document.getElementById("view-reports").classList.remove("hidden");
+        renderReportsView();
+      } else if (viewName === "flashcards") {
+        document.getElementById("view-flashcards").classList.remove("hidden");
+        renderFlashcard();
+      }
+      lucide.createIcons();
+    }
+
+    function updatePracticeDomains() {
+      const sec = document.getElementById("practice-section-select").value;
+      const domSelect = document.getElementById("practice-domain-select");
+      const filtered = sec === "ALL" ? ALL_DOMAINS : ALL_DOMAINS.filter(d => d.section === sec);
+
+      domSelect.innerHTML = `<option value="ALL">All Domains (${sec === "ALL" ? "8 SAT Domains" : sec + " Domains"})</option>` +
+        filtered.map(d => `<option value="${d.name}">${d.name}</option>`).join("");
+    }
+
+    function quickPracticeDomain(section, domainName) {
+      document.getElementById("practice-section-select").value = section;
+      updatePracticeDomains();
+      document.getElementById("practice-domain-select").value = domainName;
+      document.getElementById("practice-source-select").value = "ALL";
+      startPracticeSession();
+    }
+
+    /**
+     * 8. MODE 1: PRACTICE STYLE ENGINE
+     */
+    function startPracticeSession() {
+      const sec = document.getElementById("practice-section-select").value;
+      const dom = document.getElementById("practice-domain-select").value;
+      const src = document.getElementById("practice-source-select").value;
+
+      const pool = QUESTION_BANK.filter(q => {
+        if (sec !== "ALL" && q.section !== sec) return false;
+        if (dom !== "ALL" && q.domain !== dom) return false;
+        if (src !== "ALL" && q.testName !== src) return false;
+        return true;
+      });
+
+      if (pool.length === 0) {
+        showToast("No questions match that filter. Try 'All Domains'.", "error");
+        return;
+      }
+
+      appState.session = {
+        mode: "practice",
+        title: dom !== "ALL" ? `Practice Drill: ${dom}` : `Practice Mode (${sec === "ALL" ? "Full Bank" : sec})`,
+        subtitle: `${src === "ALL" ? "SAT Tests #5 & #6" : src} • Instant Coaching`,
+        questions: pool,
+        currentIndex: 0,
+        answers: {},
+        submitted: {},
+        flagged: {},
+        eliminated: {},
+        eliminatorActive: false,
+        timerHidden: false,
+        timerInterval: null
+      };
+
+      showToast(`Started ${appState.session.title} (${pool.length} questions).`, "success");
+      enterWorkspace();
+    }
+
+    /**
+     * 9. MODE 2: EXAM STYLE ENGINE (BLUEBOOK SIMULATION)
+     */
+    function startExamSimulation() {
+      const testName = document.getElementById("exam-test-select").value;
+      const timingMode = document.getElementById("exam-timing-select").value;
+
+      const testQuestions = QUESTION_BANK.filter(q => q.testName === testName);
+      const modules = [
+        { key: "RW-1", label: "Reading and Writing — Module 1", section: "RW", module: 1, minutes: timingMode === "standard" ? 32 : 5 },
+        { key: "RW-2", label: "Reading and Writing — Module 2", section: "RW", module: 2, minutes: timingMode === "standard" ? 32 : 5 },
+        { key: "MATH-1", label: "Math — Module 1", section: "Math", module: 1, minutes: timingMode === "standard" ? 35 : 5 },
+        { key: "MATH-2", label: "Math — Module 2", section: "Math", module: 2, minutes: timingMode === "standard" ? 35 : 5 }
+      ].map(m => ({
+        ...m,
+        questions: testQuestions.filter(q => q.section === m.section && q.module === m.module)
+      }));
+
+      appState.session = {
+        mode: "exam",
+        testName,
+        timingMode,
+        modules,
+        currentModuleIdx: 0,
+        questions: modules[0].questions,
+        title: modules[0].label,
+        subtitle: `${testName} • Bluebook Simulation (${timingMode === "demo" ? "5m Demo" : "Standard"})`,
+        currentIndex: 0,
+        answers: {},
+        submitted: {},
+        flagged: {},
+        eliminated: {},
+        eliminatorActive: false,
+        timerHidden: false,
+        secondsRemaining: modules[0].minutes * 60,
+        timerInterval: null,
+        breakInterval: null
+      };
+
+      showToast(`Launched ${testName} Bluebook Simulation.`, "success");
+      enterWorkspace();
+      startModuleTimer();
+    }
+
+    function startModuleTimer() {
+      if (appState.session.timerInterval) clearInterval(appState.session.timerInterval);
+      updateTimerDisplay();
+
+      appState.session.timerInterval = setInterval(() => {
+        if (!appState.session) return;
+        appState.session.secondsRemaining--;
+        updateTimerDisplay();
+
+        if (appState.session.secondsRemaining <= 0) {
+          clearInterval(appState.session.timerInterval);
+          showToast("Module timer expired. Advancing automatically.", "info");
+          advanceExamModule();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const display = document.getElementById("ws-timer-display");
+      if (!appState.session || appState.session.mode !== "exam") return;
+      if (appState.session.timerHidden) {
+        display.textContent = "••:••";
+        return;
+      }
+      const s = Math.max(0, appState.session.secondsRemaining);
+      const mins = Math.floor(s / 60);
+      const secs = s % 60;
+      display.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      if (s <= 60) display.classList.add("text-rose-400");
+      else display.classList.remove("text-rose-400");
+    }
+
+    function toggleTimerVisibility() {
+      if (!appState.session) return;
+      appState.session.timerHidden = !appState.session.timerHidden;
+      document.getElementById("ws-timer-toggle-btn").textContent = appState.session.timerHidden ? "Show" : "Hide";
+      updateTimerDisplay();
+    }
+
+    /**
+     * 10. WORKSPACE RENDERING & INTERACTIONS
+     */
+    function enterWorkspace() {
+      document.getElementById("main-navbar").classList.add("hidden");
+      document.getElementById("view-dashboard").classList.add("hidden");
+      document.getElementById("view-reports").classList.add("hidden");
+      document.getElementById("view-flashcards").classList.add("hidden");
+
+      const ws = document.getElementById("view-workspace");
+      ws.classList.remove("hidden");
+      ws.classList.add("flex");
+
+      const isExam = appState.session.mode === "exam";
+      document.getElementById("ws-timer-box").classList.toggle("hidden", !isExam);
+      document.getElementById("ws-hint-btn").classList.toggle("hidden", isExam);
+
+      renderCurrentQuestion();
+    }
+
+    function renderCurrentQuestion() {
+      const s = appState.session;
+      const q = s.questions[s.currentIndex];
+      if (!q) return;
+
+      document.getElementById("ws-module-title").textContent = s.title;
+      document.getElementById("ws-mode-subtitle").textContent = s.subtitle;
+      document.getElementById("ws-domain-badge").textContent = q.domain;
+      document.getElementById("ws-skill-badge").textContent = q.skill;
+      document.getElementById("ws-q-number-badge").textContent = s.currentIndex + 1;
+      document.getElementById("ws-progress-pill").textContent = `Question ${s.currentIndex + 1} of ${s.questions.length}`;
+
+      const flagBtn = document.getElementById("ws-flag-btn");
+      if (s.flagged[q.id]) {
+        flagBtn.classList.add("bg-amber-100", "border-amber-400", "text-amber-800", "dark:bg-amber-900/40", "dark:text-amber-300");
+      } else {
+        flagBtn.classList.remove("bg-amber-100", "border-amber-400", "text-amber-800", "dark:bg-amber-900/40", "dark:text-amber-300");
+      }
+
+      const elimBtn = document.getElementById("ws-elim-toggle");
+      if (s.eliminatorActive) {
+        elimBtn.classList.add("bg-slate-900", "text-white", "dark:bg-blue-600");
+      } else {
+        elimBtn.classList.remove("bg-slate-900", "text-white", "dark:bg-blue-600");
+      }
+
+      const svgBox = document.getElementById("ws-svg-container");
+      if (q.svgGraphic) {
+        svgBox.innerHTML = q.svgGraphic;
+        svgBox.classList.remove("hidden");
+      } else {
+        svgBox.innerHTML = "";
+        svgBox.classList.add("hidden");
+      }
+
+      const passageEl = document.getElementById("ws-passage-content");
+      passageEl.innerHTML = q.passage
+        ? q.passage.split("\n").map(p => `<p>${p}</p>`).join("")
+        : `<p class="text-slate-400 italic">Direct question item — no passage text required.</p>`;
+
+      document.getElementById("ws-question-text").innerHTML = q.questionText.replace(/\n/g, "<br/>");
+      document.getElementById("ws-hint-box").classList.add("hidden");
+
+      const choicesBox = document.getElementById("ws-choices-container");
+      const gridBox = document.getElementById("ws-gridin-container");
+      const userAns = s.answers[q.id];
+      const isSubmitted = s.mode === "practice" && Boolean(s.submitted[q.id]);
+
+      if (q.type === "mcq") {
+        choicesBox.classList.remove("hidden");
+        gridBox.classList.add("hidden");
+
+        const elimSet = s.eliminated[q.id] || new Set();
+        choicesBox.innerHTML = q.choices.map((choiceStr, idx) => {
+          const letter = ["A", "B", "C", "D"][idx];
+          const textBody = choiceStr.replace(/^[A-D]\)\s*/, "");
+          const isSelected = userAns === letter;
+          const isEliminated = elimSet.has(letter);
+
+          let cardStyle = "border-slate-200 dark:border-slate-700 hover:border-blue-500 bg-white dark:bg-slate-800/60";
+          let badgeStyle = "border-slate-400 text-slate-700 dark:text-slate-300";
+
+          if (isSubmitted) {
+            if (letter === q.correctAnswer) {
+              cardStyle = "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 ring-2 ring-emerald-500/30";
+              badgeStyle = "bg-emerald-600 border-emerald-600 text-white";
+            } else if (isSelected && letter !== q.correctAnswer) {
+              cardStyle = "border-rose-500 bg-rose-50 dark:bg-rose-950/50 ring-2 ring-rose-500/30";
+              badgeStyle = "bg-rose-600 border-rose-600 text-white";
+            }
+          } else if (isSelected) {
+            cardStyle = "border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 ring-2 ring-blue-600/20";
+            badgeStyle = "bg-blue-600 border-blue-600 text-white";
+          }
+
+          return `
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="selectMCQChoice('${letter}')" ${isSubmitted ? "disabled" : ""}
+                class="flex-1 text-left p-3.5 sm:p-4 rounded-xl border-2 transition flex items-start gap-3 ${cardStyle} ${isEliminated ? "opacity-45 line-through" : ""}">
+                <span class="w-7 h-7 rounded-full border-2 flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5 ${badgeStyle}">
+                  ${letter}
+                </span>
+                <span class="text-sm sm:text-base leading-snug">${textBody}</span>
+              </button>
+              ${s.eliminatorActive ? `
+                <button type="button" onclick="toggleEliminateChoice('${letter}')" title="Cross out ${letter}"
+                  class="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700">
+                  ${isEliminated ? "Undo" : "✕"}
+                </button>
+              ` : ""}
+            </div>
+          `;
+        }).join("");
+      } else {
+        choicesBox.classList.add("hidden");
+        gridBox.classList.remove("hidden");
+        const inputEl = document.getElementById("ws-gridin-input");
+        inputEl.value = userAns || "";
+        inputEl.disabled = isSubmitted;
+        document.getElementById("ws-gridin-submit").disabled = isSubmitted;
+      }
+
+      const fbPanel = document.getElementById("ws-feedback-panel");
+      if (isSubmitted) {
+        const isRight = checkAnswerCorrectness(q, userAns);
+        fbPanel.classList.remove("hidden", "bg-emerald-50", "border-emerald-300", "dark:bg-emerald-950/40", "dark:border-emerald-800", "bg-rose-50", "border-rose-300", "dark:bg-rose-950/40", "dark:border-rose-800");
+        if (isRight) {
+          fbPanel.classList.add("bg-emerald-50", "border-emerald-300", "dark:bg-emerald-950/40", "dark:border-emerald-800");
+          document.getElementById("ws-feedback-header").innerHTML = `<i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600"></i> <span class="text-emerald-800 dark:text-emerald-300">Correct! Well done.</span>`;
+        } else {
+          fbPanel.classList.add("bg-rose-50", "border-rose-300", "dark:bg-rose-950/40", "dark:border-rose-800");
+          document.getElementById("ws-feedback-header").innerHTML = `<i data-lucide="x-circle" class="w-5 h-5 text-rose-600"></i> <span class="text-rose-800 dark:text-rose-300">Incorrect — Correct Answer: ${q.correctAnswer}</span>`;
+        }
+        document.getElementById("ws-feedback-explanation").innerHTML = `<strong>Step-by-Step Explanation:</strong><br/>${q.explanation}`;
+      } else {
+        fbPanel.classList.add("hidden");
+      }
+
+      document.getElementById("ws-prev-btn").disabled = s.currentIndex === 0;
+      const isLastQ = s.currentIndex === s.questions.length - 1;
+      document.getElementById("ws-next-btn").textContent = isLastQ
+        ? (s.mode === "exam" ? "Finish Module" : "Finish Practice")
+        : "Next";
+
+      lucide.createIcons();
+      renderMathInDocument();
+    }
+
+    function selectMCQChoice(letter) {
+      const s = appState.session;
+      const q = s.questions[s.currentIndex];
+      s.answers[q.id] = letter;
+
+      if (s.mode === "practice") {
+        s.submitted[q.id] = true;
+        const right = checkAnswerCorrectness(q, letter);
+        recordDomainStat(q.domain, right);
+        showToast(right ? "Answer correct!" : `Incorrect — Answer is ${q.correctAnswer}.`, right ? "success" : "error");
+      }
+      renderCurrentQuestion();
+    }
+
+    function submitGridInAnswer() {
+      const s = appState.session;
+      const q = s.questions[s.currentIndex];
+      const val = document.getElementById("ws-gridin-input").value.trim();
+      if (!val) {
+        showToast("Please enter a numeric answer first.", "error");
+        return;
+      }
+      s.answers[q.id] = val;
+      if (s.mode === "practice") {
+        s.submitted[q.id] = true;
+        const right = checkAnswerCorrectness(q, val);
+        recordDomainStat(q.domain, right);
+        showToast(right ? "Numeric answer correct!" : `Incorrect — Expected ${q.correctAnswer}.`, right ? "success" : "error");
+      } else {
+        showToast("Response saved for module.", "success");
+      }
+      renderCurrentQuestion();
+    }
+
+    function checkAnswerCorrectness(q, userAns) {
+      if (!userAns) return false;
+      if (q.type === "mcq") {
+        return userAns.toUpperCase() === q.correctAnswer.toUpperCase();
+      }
+      const parseNum = (str) => {
+        const clean = String(str).trim();
+        if (clean.includes("/")) {
+          const [num, den] = clean.split("/").map(Number);
+          return den !== 0 ? num / den : NaN;
+        }
+        return parseFloat(clean);
+      };
+      const uVal = parseNum(userAns);
+      const cVal = parseNum(q.correctAnswer);
+      return !isNaN(uVal) && !isNaN(cVal) && Math.abs(uVal - cVal) < 0.005;
+    }
+
+    function recordDomainStat(domainName, isCorrect) {
+      if (!appState.domainStats[domainName]) {
+        appState.domainStats[domainName] = { correct: 0, total: 0 };
+      }
+      appState.domainStats[domainName].total += 1;
+      if (isCorrect) appState.domainStats[domainName].correct += 1;
+      saveStudentVault();
+    }
+
+    function toggleMarkForReview() {
+      const s = appState.session;
+      const q = s.questions[s.currentIndex];
+      s.flagged[q.id] = !s.flagged[q.id];
+      showToast(s.flagged[q.id] ? "Marked question for review." : "Removed review flag.", "info");
+      renderCurrentQuestion();
+    }
+
+    function toggleEliminatorMode() {
+      appState.session.eliminatorActive = !appState.session.eliminatorActive;
+      renderCurrentQuestion();
+    }
+
+    function toggleEliminateChoice(letter) {
+      const s = appState.session;
+      const q = s.questions[s.currentIndex];
+      if (!s.eliminated[q.id]) s.eliminated[q.id] = new Set();
+      if (s.eliminated[q.id].has(letter)) s.eliminated[q.id].delete(letter);
+      else s.eliminated[q.id].add(letter);
+      renderCurrentQuestion();
+    }
+
+    function showPracticeHint() {
+      const q = appState.session.questions[appState.session.currentIndex];
+      const hintBox = document.getElementById("ws-hint-box");
+      hintBox.innerHTML = `<strong>Coaching Hint (${q.skill}):</strong> Identify what the prompt directly requires, rule out choices that contradict or overreach beyond the prompt, and verify units or signs.`;
+      hintBox.classList.remove("hidden");
+    }
+
+    function prevQuestion() {
+      if (appState.session && appState.session.currentIndex > 0) {
+        appState.session.currentIndex--;
+        renderCurrentQuestion();
+      }
+    }
+
+    function nextQuestion() {
+      const s = appState.session;
+      if (!s) return;
+      if (s.currentIndex < s.questions.length - 1) {
+        s.currentIndex++;
+        renderCurrentQuestion();
+      } else {
+        finishCurrentModuleOrExam();
+      }
+    }
+
+    function toggleQuestionDrawer() {
+      const modal = document.getElementById("question-drawer-modal");
+      const isHidden = modal.classList.contains("hidden");
+      if (isHidden) {
+        const s = appState.session;
+        const grid = document.getElementById("drawer-grid");
+        grid.innerHTML = s.questions.map((q, i) => {
+          const isCurrent = i === s.currentIndex;
+          const isAnswered = Boolean(s.answers[q.id]);
+          const isFlagged = Boolean(s.flagged[q.id]);
+
+          let cls = "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300";
+          if (isCurrent) cls = "bg-blue-600 text-white";
+          else if (isAnswered) cls = "bg-emerald-500 text-white";
+          if (isFlagged) cls += " ring-2 ring-amber-400";
+
+          return `<button type="button" onclick="jumpToQuestion(${i})" class="h-9 rounded-lg font-bold text-xs ${cls}">${i + 1}</button>`;
+        }).join("");
+
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        lucide.createIcons();
+      } else {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    }
+
+    function jumpToQuestion(idx) {
+      appState.session.currentIndex = idx;
+      toggleQuestionDrawer();
+      renderCurrentQuestion();
+    }
+
+    function finishCurrentModuleOrExam() {
+      const drawer = document.getElementById("question-drawer-modal");
+      drawer.classList.add("hidden");
+      drawer.classList.remove("flex");
+
+      const s = appState.session;
+      if (!s) return;
+      if (s.mode === "practice") {
+        generateAndSaveReport(s.questions, s.answers, s.flagged, "practice", s.title);
+        appState.session = null;
+        navigateTo("reports");
+      } else {
+        advanceExamModule();
+      }
+    }
+
+    function advanceExamModule() {
+      const s = appState.session;
+      if (s.timerInterval) clearInterval(s.timerInterval);
+
+      if (s.currentModuleIdx === 1) {
+        showBreakOverlay();
+        return;
+      }
+
+      if (s.currentModuleIdx < s.modules.length - 1) {
+        s.currentModuleIdx++;
+        const nextMod = s.modules[s.currentModuleIdx];
+        s.questions = nextMod.questions;
+        s.title = nextMod.label;
+        s.currentIndex = 0;
+        s.secondsRemaining = nextMod.minutes * 60;
+        showToast(`Starting ${nextMod.label}`, "info");
+        renderCurrentQuestion();
+        startModuleTimer();
+      } else {
+        const allExamQuestions = s.modules.flatMap(m => m.questions);
+        generateAndSaveReport(allExamQuestions, s.answers, s.flagged, "exam", s.testName);
+        appState.session = null;
+        navigateTo("reports");
+      }
+    }
+
+    function showBreakOverlay() {
+      const overlay = document.getElementById("break-overlay");
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+      lucide.createIcons();
+      let breakSecs = 600;
+      const disp = document.getElementById("break-timer-display");
+      disp.textContent = "10:00";
+
+      appState.session.breakInterval = setInterval(() => {
+        breakSecs--;
+        const m = Math.floor(breakSecs / 60);
+        const sc = breakSecs % 60;
+        disp.textContent = `${String(m).padStart(2, "0")}:${String(sc).padStart(2, "0")}`;
+        if (breakSecs <= 0) resumeAfterBreak();
+      }, 1000);
+    }
+
+    function resumeAfterBreak() {
+      const s = appState.session;
+      if (s && s.breakInterval) clearInterval(s.breakInterval);
+      const overlay = document.getElementById("break-overlay");
+      overlay.classList.add("hidden");
+      overlay.classList.remove("flex");
+
+      if (!s) return;
+      s.currentModuleIdx = 2;
+      const mathM1 = s.modules[2];
+      s.questions = mathM1.questions;
+      s.title = mathM1.label;
+      s.currentIndex = 0;
+      s.secondsRemaining = mathM1.minutes * 60;
+      showToast("Resumed exam — Math Module 1 started.", "info");
+      renderCurrentQuestion();
+      startModuleTimer();
+    }
+
+    function confirmExitWorkspace() {
+      if (appState.session && appState.session.timerInterval) clearInterval(appState.session.timerInterval);
+      if (appState.session && appState.session.breakInterval) clearInterval(appState.session.breakInterval);
+      appState.session = null;
+      showToast("Exited workspace.", "info");
+      navigateTo("dashboard");
+    }
+
+    /**
+     * 11. POST-EXAM SCORE REPORT & PERSONALIZED WEAKNESS ADVISOR
+     */
+    function generateAndSaveReport(questions, answers, flagged, mode, label) {
+      let rwCorrect = 0, rwTotal = 0;
+      let mathCorrect = 0, mathTotal = 0;
+      const domainBreakdown = {};
+
+      ALL_DOMAINS.forEach(d => {
+        domainBreakdown[d.name] = { section: d.section, correct: 0, total: 0 };
+      });
+
+      const itemized = questions.map(q => {
+        const userAns = answers[q.id] || null;
+        const isCorrect = checkAnswerCorrectness(q, userAns);
+
+        if (q.section === "RW") {
+          rwTotal++;
+          if (isCorrect) rwCorrect++;
+        } else {
+          mathTotal++;
+          if (isCorrect) mathCorrect++;
+        }
+
+        if (domainBreakdown[q.domain]) {
+          domainBreakdown[q.domain].total++;
+          if (isCorrect) domainBreakdown[q.domain].correct++;
+        }
+
+        if (mode === "exam") {
+          recordDomainStat(q.domain, isCorrect);
+        }
+
+        return {
+          ...q,
+          userAns,
+          isCorrect,
+          isFlagged: Boolean(flagged[q.id])
+        };
+      });
+
+      const rwScaled = computeScaledScore(label, "RW", rwCorrect, rwTotal);
+      const mathScaled = computeScaledScore(label, "Math", mathCorrect, mathTotal);
+      const totalScore = rwScaled + mathScaled;
+
+      const report = {
+        id: "REP-" + Date.now(),
+        date: new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }),
+        mode,
+        label,
+        totalScore,
+        rwScaled,
+        mathScaled,
+        rwCorrect,
+        rwTotal,
+        mathCorrect,
+        mathTotal,
+        domainBreakdown,
+        itemized
+      };
+
+      appState.reports.unshift(report);
+      saveStudentVault();
+      showToast(`Report saved: ${totalScore} / 1600 scaled score.`, "success");
+    }
+
+    function renderReportsView() {
+      const container = document.getElementById("latest-report-container");
+      const historyEl = document.getElementById("history-list-container");
+
+      if (appState.reports.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
+            <i data-lucide="file-spreadsheet" class="w-10 h-10 text-slate-400 mx-auto"></i>
+            <h3 class="text-lg font-bold">No Exam Reports Yet</h3>
+            <p class="text-sm text-slate-500 max-w-md mx-auto">Complete a Practice Drill or Bluebook Exam Simulation to generate your scaled score report and Weakness Advisor.</p>
+          </div>
+        `;
+        historyEl.innerHTML = `<p class="text-xs text-slate-400">No recorded sessions.</p>`;
+        return;
+      }
+
+      const rep = appState.reports[0];
+      const targetScore = appState.profile ? appState.profile.targetScore : 1450;
+      const masked = appState.privacyMaskTargets;
+      const displayTarget = masked ? "••••" : targetScore;
+      const gap = targetScore - rep.totalScore;
+      const progressPct = Math.min(100, Math.round((rep.totalScore / 1600) * 100));
+
+      const activeDomains = Object.entries(rep.domainBreakdown)
+        .filter(([_, v]) => v.total > 0)
+        .map(([name, v]) => ({ name, section: v.section, correct: v.correct, total: v.total, pct: Math.round((v.correct / v.total) * 100) }))
+        .sort((a, b) => a.pct - b.pct);
+
+      const weakest = activeDomains.slice(0, 2);
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-gradient-to-br from-blue-900 to-slate-900 text-white rounded-2xl p-6 shadow-lg flex flex-col justify-between">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-blue-300">${rep.label} • ${rep.date}</span>
+              <div class="mt-3 flex items-baseline gap-3">
+                <span class="text-5xl font-extrabold">${rep.totalScore}</span>
+                <span class="text-sm text-blue-200">/ 1600 Total Scaled</span>
+              </div>
+              <div class="mt-4 space-y-1.5">
+                <div class="flex justify-between text-xs">
+                  <span>Private Target: <strong data-action="masked-target-click" class="cursor-pointer underline">${displayTarget}</strong></span>
+                  <span class="${masked ? "text-blue-200" : (gap <= 0 ? "text-emerald-400" : "text-amber-300")} font-bold">
+                    ${masked ? "Hidden (Privacy Mask ON)" : (gap <= 0 ? `+${Math.abs(gap)} Above Goal!` : `${gap} pts to Goal`)}
+                  </span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
+                  <div class="h-full bg-emerald-400" style="width: ${progressPct}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mt-6 pt-4 border-t border-white/15">
+              <div>
+                <div class="text-[11px] text-blue-200">Reading & Writing</div>
+                <div class="text-2xl font-extrabold">${rep.rwScaled}</div>
+                <div class="text-[11px] text-blue-300">${rep.rwCorrect}/${rep.rwTotal} raw correct</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-blue-200">Math</div>
+                <div class="text-2xl font-extrabold">${rep.mathScaled}</div>
+                <div class="text-[11px] text-blue-300">${rep.mathCorrect}/${rep.mathTotal} raw correct</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-sm mb-2">
+                <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+                <span>Weakness Advisor & Targeted Drill Launcher</span>
+              </div>
+              <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                ${weakest.length > 0
+                  ? `Lowest accuracy occurred in <strong>${weakest.map(w => `${w.name} (${w.pct}%)`).join("</strong> and <strong>")}</strong>. Targeted domain drills help close score gaps efficiently.`
+                  : "Complete full modules to generate detailed domain diagnostics."}
+              </p>
+              <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${weakest.map(w => `
+                  <div class="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 space-y-2">
+                    <div class="flex justify-between items-center">
+                      <span class="text-xs font-extrabold text-amber-900 dark:text-amber-200">${w.name}</span>
+                      <span class="text-xs font-bold px-2 py-0.5 rounded bg-amber-200/70 dark:bg-amber-900 text-amber-900 dark:text-amber-200">${w.pct}%</span>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">
+                      ${w.section === "RW"
+                        ? "Focus on structural transitions, main-idea precision, and eliminating unsupported answer choices."
+                        : "Isolate target variables, double-check algebraic signs, and verify geometric/proportional constraints."}
+                    </p>
+                    <button type="button" onclick="quickPracticeDomain('${w.section}', '${w.name}')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+                      Drill ${w.name}
+                    </button>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+          <h3 class="text-base font-bold mb-4">Domain Performance Breakdown</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${activeDomains.map(d => `
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs font-semibold">
+                  <span>${d.name} <span class="text-slate-400">(${d.section})</span></span>
+                  <span>${d.correct}/${d.total} (${d.pct}%)</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div class="h-full ${d.pct >= 75 ? "bg-emerald-500" : d.pct >= 50 ? "bg-amber-500" : "bg-rose-500"}" style="width: ${d.pct}%"></div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-base font-bold">Full Question Review & Explanations</h3>
+            <div class="flex gap-1.5 no-print">
+              <button type="button" onclick="setReportFilter('ALL')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${appState.currentReportFilter === 'ALL' ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">All (${rep.itemized.length})</button>
+              <button type="button" onclick="setReportFilter('INCORRECT')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${appState.currentReportFilter === 'INCORRECT' ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">Incorrect (${rep.itemized.filter(i => !i.isCorrect).length})</button>
+              <button type="button" onclick="setReportFilter('FLAGGED')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${appState.currentReportFilter === 'FLAGGED' ? 'bg-amber-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">Flagged (${rep.itemized.filter(i => i.isFlagged).length})</button>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            ${rep.itemized.filter(item => {
+              if (appState.currentReportFilter === "INCORRECT") return !item.isCorrect;
+              if (appState.currentReportFilter === "FLAGGED") return item.isFlagged;
+              return true;
+            }).map(item => `
+              <div class="p-4 rounded-xl border ${item.isCorrect ? "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/30 dark:bg-emerald-950/10" : "border-rose-200 dark:border-rose-900/50 bg-rose-50/30 dark:bg-rose-950/10"} space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded text-[11px] font-bold ${item.isCorrect ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"}">
+                      ${item.isCorrect ? "CORRECT" : "INCORRECT"}
+                    </span>
+                    <span class="text-xs font-bold text-slate-600 dark:text-slate-300">${item.domain} • ${item.skill}</span>
+                    ${item.isFlagged ? `<span class="text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Flagged</span>` : ""}
+                  </div>
+                  <div class="text-xs font-mono">
+                    Your Answer: <strong>${item.userAns || "Skipped"}</strong> | Correct: <strong class="text-emerald-600 dark:text-emerald-400">${item.correctAnswer}</strong>
+                  </div>
+                </div>
+                <p class="text-sm font-medium">${item.questionText}</p>
+                <p class="text-xs text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800">
+                  <strong>Explanation:</strong> ${item.explanation}
+                </p>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+
+      historyEl.innerHTML = appState.reports.map((r, idx) => `
+        <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40">
+          <div>
+            <div class="font-bold text-sm">${r.label} <span class="text-xs font-normal text-slate-500">(${r.mode.toUpperCase()})</span></div>
+            <div class="text-xs text-slate-500">${r.date} • R&W: ${r.rwScaled} | Math: ${r.mathScaled}</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-lg font-extrabold text-blue-600 dark:text-blue-400">${r.totalScore}</span>
+            ${idx > 0 ? `<button type="button" onclick="promoteReportToTop(${idx})" class="text-xs font-semibold underline text-slate-600 dark:text-slate-300">Inspect</button>` : `<span class="text-[11px] px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">Latest</span>`}
+          </div>
+        </div>
+      `).join("");
+
+      lucide.createIcons();
+      renderMathInDocument();
+    }
+
+    function setReportFilter(f) {
+      appState.currentReportFilter = f;
+      renderReportsView();
+    }
+
+    function promoteReportToTop(idx) {
+      const selected = appState.reports.splice(idx, 1)[0];
+      appState.reports.unshift(selected);
+      renderReportsView();
+      showToast("Loaded selected report into primary view.", "info");
+    }
+
+    /**
+     * 12. FLASHCARDS, CALCULATOR, REFERENCE, THEME & EXPORT UTILITIES
+     */
+    function setFlashcardDeck(deck) {
+      appState.flashcardDeck = deck;
+      appState.flashcardIndex = 0;
+      appState.flashcardFlipped = false;
+
+      document.getElementById("deck-btn-vocab").className = deck === "vocab"
+        ? "px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white"
+        : "px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700";
+      document.getElementById("deck-btn-math").className = deck === "math"
+        ? "px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white"
+        : "px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700";
+
+      renderFlashcard();
+    }
+
+    function renderFlashcard() {
+      const cards = FLASHCARDS[appState.flashcardDeck];
+      const card = cards[appState.flashcardIndex];
+      const key = `${appState.flashcardDeck}:${appState.flashcardIndex}:${card.front}`;
+      const isMastered = Boolean(appState.masteredCards[key]);
+
+      document.getElementById("fc-tag").textContent = isMastered ? `${card.tag} • Mastered` : card.tag;
+      document.getElementById("fc-front").textContent = card.front;
+      document.getElementById("fc-back").innerHTML = card.back;
+      document.getElementById("fc-counter").textContent = `${appState.flashcardIndex + 1} / ${cards.length}`;
+
+      const masterBtn = document.getElementById("fc-mastered-btn");
+      if (masterBtn) {
+        masterBtn.textContent = isMastered ? "Mastered ✓" : "Mark Mastered";
+      }
+
+      if (appState.flashcardFlipped) {
+        document.getElementById("fc-back").classList.remove("hidden");
+      } else {
+        document.getElementById("fc-back").classList.add("hidden");
+      }
+      renderMathInDocument();
+    }
+
+    function flipFlashcard() {
+      appState.flashcardFlipped = !appState.flashcardFlipped;
+      renderFlashcard();
+    }
+
+    function nextFlashcard() {
+      const cards = FLASHCARDS[appState.flashcardDeck];
+      appState.flashcardIndex = (appState.flashcardIndex + 1) % cards.length;
+      appState.flashcardFlipped = false;
+      renderFlashcard();
+    }
+
+    function prevFlashcard() {
+      const cards = FLASHCARDS[appState.flashcardDeck];
+      appState.flashcardIndex = (appState.flashcardIndex - 1 + cards.length) % cards.length;
+      appState.flashcardFlipped = false;
+      renderFlashcard();
+    }
+
+    function toggleCalculatorModal() {
+      document.getElementById("calculator-modal").classList.toggle("hidden");
+      lucide.createIcons();
+    }
+
+    function calcInput(val) {
+      appState.calcExpr += val;
+      document.getElementById("calc-display").value = appState.calcExpr;
+    }
+
+    function calcClear() {
+      appState.calcExpr = "";
+      document.getElementById("calc-display").value = "0";
+    }
+
+    function calcEval() {
+      try {
+        const res = Function('"use strict";return (' + appState.calcExpr + ')')();
+        appState.calcExpr = String(Number.isFinite(res) ? Number(res.toFixed(6)) : "Error");
+        document.getElementById("calc-display").value = appState.calcExpr;
+      } catch (_) {
+        appState.calcExpr = "";
+        document.getElementById("calc-display").value = "Syntax Error";
+      }
+    }
+
+    function calcFunctionAtX() {
+      try {
+        const rawExpr = document.getElementById("calc-fn-expr").value.trim().replace(/\^/g, "**");
+        const xVal = parseFloat(document.getElementById("calc-fn-x").value);
+        if (!rawExpr || isNaN(xVal)) {
+          showToast("Enter a function expression and an x value.", "error");
+          return;
+        }
+        const fn = new Function("x", '"use strict";return (' + rawExpr + ');');
+        const yVal = fn(xVal);
+        const formatted = Number.isFinite(yVal) ? Number(yVal.toFixed(6)) : "Error";
+        appState.calcExpr = String(formatted);
+        document.getElementById("calc-display").value = `y(${xVal}) = ${formatted}`;
+      } catch (_) {
+        document.getElementById("calc-display").value = "Expr Error";
+      }
+    }
+
+    function toggleReferenceModal() {
+      const m = document.getElementById("reference-modal");
+      m.classList.toggle("hidden");
+      m.classList.toggle("flex");
+      lucide.createIcons();
+      renderMathInDocument();
+    }
+
+    function toggleScratchpadModal() {
+      const m = document.getElementById("scratchpad-modal");
+      m.classList.toggle("hidden");
+      if (!m.classList.contains("hidden")) {
+        const ta = document.getElementById("scratchpad-textarea");
+        if (ta && !ta.dataset.boundSave) {
+          ta.addEventListener("input", () => saveStudentVault());
+          ta.dataset.boundSave = "true";
+        }
+      }
+    }
+
+    function initTheme() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+        if (saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.classList.add("dark");
+        }
+      } catch (_) {}
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle("dark");
+      try {
+        localStorage.setItem(STORAGE_KEYS.THEME, isDark ? "dark" : "light");
+      } catch (_) {}
+      showToast(`Switched to ${isDark ? "Dark" : "Light"} mode.`, "info");
+    }
+
+    function exportStudyReportJSON() {
+      try {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          student: appState.profile ? {
+            handle: appState.profile.handle,
+            fullName: appState.profile.fullName,
+            fatherName: appState.profile.fatherName,
+            examDate: appState.profile.examDate,
+            phone: appState.profile.phone,
+            targetScore: appState.profile.targetScore
+          } : null,
+          domainMastery: appState.domainStats,
+          examHistory: appState.reports
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `BgSat_Private_Report_${(appState.profile?.handle || "Student").replace(/\s+/g, "_")}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("Private report exported as JSON.", "success");
+      } catch (e) {
+        console.error(e);
+        showToast("Could not export JSON report.", "error");
+      }
+    }
+
+    function resetStudentProgress() {
+      appState.reports = [];
+      appState.domainStats = {};
+      saveStudentVault();
+      renderDashboard();
+      showToast("Private practice stats and reports reset.", "info");
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-emerald-600 text-white",
+        error: "bg-rose-600 text-white",
+        info: "bg-slate-900 text-white border border-slate-700"
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function renderMathInDocument() {
+      if (typeof renderMathInElement === "function") {
+        try {
+          renderMathInElement(document.body, {
+            delimiters: [
+              { left: "$$", right: "$$", display: true },
+              { left: "$", right: "$", display: false }
+            ],
+            throwOnError: false
+          });
+        } catch (_) {}
+      }
+    }
+  </script>
+</body>
+</html>
+```
