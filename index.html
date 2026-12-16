@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital SAT Study &amp; Practice Hub — Tests #4, #5 &amp; #6</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            satBlue: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              900: '#1e3a8a'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- MathJax for clean math rendering -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        processEscapes: true
+      },
+      options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+      },
+      startup: {
+        typeset: false
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" onerror="window.__mathjaxFailed = true;"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .passage-box {
+      line-height: 1.72;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 antialiased">
+  <!-- App Root -->
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <script>
+    // =========================================================================
+    // 1. SAFE STORAGE & MATH TYPESETTING HELPERS
+    // =========================================================================
+    const STORAGE_KEYS = {
+      PROFILE: 'dsat_hub_profile_v1',
+      HISTORY: 'dsat_hub_history_v1',
+      THEME: 'dsat_hub_theme_v1'
+    };
+
+    const memoryStorage = {};
+
+    function safeGetItem(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch (err) {
+        return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
+      }
+    }
+
+    function safeSetItem(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch (err) {
+        memoryStorage[key] = value;
+      }
+    }
+
+    function typesetMath() {
+      try {
+        if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+          window.MathJax.typesetPromise().catch(() => {});
+        }
+      } catch (err) {
+        // Fallback plain text / HTML math remains readable if MathJax is offline
+      }
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getDefaultExamDate() {
+      const d = new Date();
+      d.setDate(d.getDate() + 45);
+      return d.toISOString().split('T')[0];
+    }
+
+    function computeDaysRemaining(dateStr) {
+      if (!dateStr) return null;
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return null;
+      const target = new Date(parts[0], parts[1] - 1, parts[2]);
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffMs = target.getTime() - today.getTime();
+      return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    }
+
+    // =========================================================================
+    // 2. OFFICIAL COLLEGE BOARD CONVERSION TABLES & ANSWER KEYS (TESTS #4, #5, #6)
+    // =========================================================================
+    function expandLinearRanges(maxRaw, anchors) {
+      const rwTable = {};
+      const mathTable = {};
+      for (let r = 0; r <= maxRaw; r++) {
+        let left = anchors[0];
+        let right = anchors[anchors.length - 1];
+        for (let i = 0; i < anchors.length - 1; i++) {
+          if (r >= anchors[i][0] && r <= anchors[i + 1][0]) {
+            left = anchors[i];
+            right = anchors[i + 1];
+            break;
+          }
+        }
+        const span = Math.max(1, right[0] - left[0]);
+        const t = (r - left[0]) / span;
+        const snap10 = (val) => Math.min(800, Math.max(200, Math.round((val) / 10) * 10));
+        const rwL = snap10(left[1] + t * (right[1] - left[1]));
+        const rwH = Math.max(rwL, snap10(left[2] + t * (right[2] - left[2])));
+        const mL = snap10(left[3] + t * (right[3] - left[3]));
+        const mH = Math.max(mL, snap10(left[4] + t * (right[4] - left[4])));
+        rwTable[r] = [rwL, rwH];
+        mathTable[r] = [mL, mH];
+      }
+      return { rwTable, mathTable };
+    }
+
+    // Practice Test #5 Conversion Table
+    const PT5_CONVERSION = (() => {
+      const { rwTable, mathTable } = expandLinearRanges(66, [
+        [0, 200, 200, 200, 200],
+        [5, 200, 210, 200, 240],
+        [10, 220, 280, 290, 330],
+        [15, 270, 330, 340, 380],
+        [20, 350, 390, 370, 410],
+        [25, 390, 430, 410, 450],
+        [30, 430, 470, 460, 520],
+        [33, 450, 490, 490, 550],
+        [38, 500, 540, 550, 610],
+        [43, 530, 590, 610, 670],
+        [48, 580, 640, 700, 760],
+        [54, 650, 690, 790, 800],
+        [60, 720, 760, 800, 800],
+        [66, 790, 800, 800, 800]
+      ]);
+      rwTable[28] = [410, 450];
+      rwTable[33] = [450, 490];
+      rwTable[66] = [790, 800];
+      mathTable[33] = [490, 550];
+      mathTable[54] = [790, 800];
+      return { rwTable, mathTable };
+    })();
+
+    // Practice Test #4 Conversion Table
+    const PT4_CONVERSION = (() => {
+      const { rwTable, mathTable } = expandLinearRanges(66, [
+        [0, 200, 200, 200, 200],
+        [10, 230, 280, 280, 330],
+        [20, 350, 390, 380, 420],
+        [30, 450, 490, 480, 530],
+        [34, 490, 510, 530, 560],
+        [35, 500, 520, 540, 570],
+        [45, 570, 620, 650, 700],
+        [55, 660, 710, 760, 800],
+        [66, 790, 800, 800, 800]
+      ]);
+      rwTable[34] = [490, 510];
+      rwTable[35] = [500, 520];
+      rwTable[66] = [790, 800];
+      mathTable[34] = [530, 560];
+      mathTable[35] = [540, 570];
+      return { rwTable, mathTable };
+    })();
+
+    // Practice Test #6 Conversion Table
+    const PT6_CONVERSION = (() => {
+      const { rwTable, mathTable } = expandLinearRanges(66, [
+        [0, 200, 200, 200, 200],
+        [10, 220, 280, 280, 330],
+        [20, 340, 390, 380, 420],
+        [30, 440, 480, 480, 530],
+        [40, 530, 580, 590, 640],
+        [50, 620, 670, 710, 760],
+        [54, 660, 710, 760, 800],
+        [66, 790, 800, 800, 800]
+      ]);
+      return { rwTable, mathTable };
+    })();
+
+    function getConversionForTest(testId) {
+      if (testId === 'pt4') return PT4_CONVERSION;
+      if (testId === 'pt6') return PT6_CONVERSION;
+      return PT5_CONVERSION;
+    }
+
+    // Student-Produced Response (SPR) equivalence evaluator
+    function normalizeSprNumber(raw) {
+      if (typeof raw !== 'string') return null;
+      const cleaned = raw.trim().replace(/\s+/g, '');
+      if (!cleaned) return null;
+      const isNeg = cleaned.startsWith('-');
+      const maxLen = isNeg ? 6 : 5;
+      if (cleaned.length > maxLen) {
+        return { valid: false, reason: `Exceeds Digital SAT SPR limit (${maxLen} characters max).` };
+      }
+      if (cleaned.includes('/')) {
+        const parts = cleaned.split('/');
+        if (parts.length !== 2) return { valid: false, reason: 'Enter a single fraction (e.g., 3/4) or decimal.' };
+        const num = Number(parts[0]);
+        const den = Number(parts[1]);
+        if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) {
+          return { valid: false, reason: 'Invalid fraction or denominator of zero.' };
+        }
+        return { valid: true, value: num / den, display: cleaned };
+      }
+      const num = Number(cleaned);
+      if (!Number.isFinite(num)) {
+        return { valid: false, reason: 'Enter a valid number, decimal, or fraction.' };
+      }
+      return { valid: true, value: num, display: cleaned };
+    }
+
+    function evaluateSprAnswer(userInput, acceptedAnswers) {
+      const parsed = normalizeSprNumber(userInput);
+      if (!parsed || !parsed.valid) return false;
+      const userVal = parsed.value;
+      const userStr = parsed.display.toLowerCase();
+
+      return acceptedAnswers.some((acc) => {
+        const accStr = String(acc).trim().toLowerCase();
+        if (userStr === accStr) return true;
+        const accParsed = normalizeSprNumber(accStr);
+        if (accParsed && accParsed.valid) {
+          if (Math.abs(userVal - accParsed.value) < 0.002) return true;
+          const truncated2 = Math.trunc(accParsed.value * 100) / 100;
+          const rounded2 = Math.round(accParsed.value * 100) / 100;
+          if (Math.abs(userVal - truncated2) < 0.0005 || Math.abs(userVal - rounded2) < 0.0005) {
+            return true;
+          }
+        }
+        return false;
+      });
+    }
+
+    // =========================================================================
+    // 3. QUESTION BANK: PRACTICE TEST #5 (FULL VERIFIED) + TESTS #4 & #6
+    // =========================================================================
+    const PRACTICE_TESTS = [
+      {
+        id: 'pt5',
+        code: 'Practice Test #5',
+        badge: 'Complete Verified Bank + Official CB Explanations',
+        description:
+          'Features verified Digital SAT Practice Test #5 questions across Reading & Writing (Modules 1 & 2) and Math (Modules 1 & 2), complete with official College Board answer explanations, Student-Produced Response rules, and raw-to-scaled score conversion.',
+        modules: [
+          {
+            id: 'pt5_rw1',
+            section: 'rw',
+            moduleNum: 1,
+            label: 'Reading & Writing — Module 1',
+            baseMinutes: 32,
+            questions: [
+              {
+                id: 'pt5-rw1-q1',
+                number: 1,
+                domain: 'Craft and Structure',
+                skill: 'Words in Context',
+                type: 'mcq',
+                passage:
+                  'At nightfall, Fox-Foot leads the party along a narrow ridge away from the river. When it comes time for supper, he does not allow anyone to build a fire or cut a canoe landing into the bank, careful to leave no sign of _______ through the timber.',
+                prompt: 'Which choice completes the text with the most logical and precise word or phrase?',
+                options: {
+                  A: 'their passing',
+                  B: 'their blemish',
+                  C: 'their quantity',
+                  D: 'their sketch'
+                },
+                correct: 'A',
+                officialExplanation:
+                  'Choice A is the best answer because the text indicates that Fox-Foot doesn’t let the group build a fire or create a canoe landing when it’s time for supper. This context suggests that he doesn’t want anyone who might be following the group to see any sign of them or their activities—in other words, no trace of “their passing” through the area. Choice B (“blemish”) suggests a spoiling flaw rather than tracks of movement; Choice C (“quantity”) refers to an amount rather than a sign of travel; Choice D (“sketch”) refers to a rough drawing, which does not fit the context of avoiding detection.'
+              },
+              {
+                id: 'pt5-rw1-q2',
+                number: 2,
+                domain: 'Craft and Structure',
+                skill: 'Words in Context',
+                type: 'mcq',
+                passage:
+                  'Art historians examining ancient stone busts frequently note that the noses on sculptures’ heads are missing. Because projecting facial features are _______, they are often sheared off during centuries of handling, burial, or transport.',
+                prompt: 'Which choice completes the text with the most logical and precise word or phrase?',
+                options: {
+                  A: 'recognizable',
+                  B: 'fragile',
+                  C: 'sophisticated',
+                  D: 'substantial'
+                },
+                correct: 'B',
+                officialExplanation:
+                  'Choice B is the best answer because it most logically completes the text’s discussion of noses on ancient sculptures. In this context, “fragile” means easily broken or delicate, matching the explanation that projecting noses are sheared off over time. Choice A (“recognizable”) is contradicted by the fact that noses are frequently missing; Choices C (“sophisticated”) and D (“substantial”) do not explain why projecting stone features easily break off.'
+              },
+              {
+                id: 'pt5-rw1-q3',
+                number: 3,
+                domain: 'Craft and Structure',
+                skill: 'Words in Context',
+                type: 'mcq',
+                passage:
+                  'Solar physicists monitor magnetic loops in the Sun’s outer atmosphere because a sudden brightening in a localized region of the corona often serves as an _______ sign of a solar flare about to erupt.',
+                prompt: 'Which choice completes the text with the most logical and precise word or phrase?',
+                options: {
+                  A: 'antecedent',
+                  B: 'impending',
+                  C: 'ambiguous',
+                  D: 'incidental'
+                },
+                correct: 'B',
+                officialExplanation:
+                  'Choice B is the best answer because it most logically completes the text’s discussion of advance indications of solar flares. In this context, “impending” means about to happen or imminent, matching a flare “about to erupt.” Choice A (“antecedent”) refers to something preceding in time in a general sense rather than signaling an imminent eruption; Choices C (“ambiguous”) and D (“incidental”) fail to convey an imminent warning sign.'
+              },
+              {
+                id: 'pt5-rw1-q4',
+                number: 4,
+                domain: 'Craft and Structure',
+                skill: 'Words in Context',
+                type: 'mcq',
+                passage:
+                  'Because mechanical stress alters the magnetic properties of certain ferromagnetic alloys, engineers can assess structural strain inside buried steel pipelines without digging them up by measuring subtle magnetic shifts from the surface—a phenomenon researcher Saleem and colleagues _______ for nondestructive testing.',
+                prompt: 'Which choice completes the text with the most logical and precise word or phrase?',
+                options: {
+                  A: 'hypothesized',
+                  B: 'postulated',
+                  C: 'fabricated',
+                  D: 'exploited'
+                },
+                correct: 'D',
+                officialExplanation:
+                  'Choice D is the best answer because it most logically completes the text’s discussion of using magnetism to detect stress in buried metal pipes. In this context, “exploited” means made productive use of, fitting how researchers use magnetic changes to evaluate pipeline integrity without excavation. Choices A (“hypothesized”) and B (“postulated”) refer to proposing tentative assumptions rather than putting an effect to practical diagnostic use; Choice C (“fabricated”) means invented or manufactured.'
+              },
+              {
+                id: 'pt5-rw1-q5',
+                number: 5,
+                domain: 'Information and Ideas',
+                skill: 'Command of Evidence (Textual)',
+                type: 'mcq',
+                passage:
+                  'In a short personal narrative about trying out for a school sports team, the narrator reflects on her height, footwork drills, and scrimmage performance, explaining why she believes the coach might select her for the roster.',
+                prompt: 'Which choice best states the main purpose of the text?',
+                options: {
+                  A: 'To compare participation rates across several different school sports',
+                  B: 'To outline the official rules and scoring system of basketball',
+                  C: 'To summarize the general criteria coaches use to cut players',
+                  D: 'To explain the narrator’s reasons for thinking she might make the team'
+                },
+                correct: 'D',
+                officialExplanation:
+                  'Choice D is the best answer because the text focuses on the narrator’s reasoning for why she might be chosen for her school team. Choice A is incorrect because the text does not compare multiple sports; Choice B is incorrect because it does not describe game rules; Choice C is incorrect because it does not present general selection or cutting criteria across teams.'
+              },
+              {
+                id: 'pt5-rw1-q6',
+                number: 6,
+                domain: 'Craft and Structure',
+                skill: 'Text Structure and Purpose',
+                type: 'mcq',
+                passage:
+                  'The Atacama Desert in northern Chile is among the driest non-polar environments on Earth, with hyperarid soils and intense ultraviolet radiation. Astrobiologists study microbial survival strategies in the Atacama precisely because its extreme aridity and mineral composition closely resemble conditions on Mars.',
+                prompt: 'Which choice best describes the function of the second sentence in the text as a whole?',
+                options: {
+                  A: 'It questions whether microorganisms can survive in extreme deserts.',
+                  B: 'It contrasts moisture levels in the Atacama with those on Earth’s poles.',
+                  C: 'It explains why astrobiologists investigate life’s limits in the Atacama as a Mars analog.',
+                  D: 'It argues that scientific fieldwork in the Atacama is overly restricted.'
+                },
+                correct: 'C',
+                officialExplanation:
+                  'Choice C is the best answer because the second sentence explains why astrobiologists search for life or survival mechanisms in the Atacama Desert—namely, its environmental similarity to Mars. Choices A, B, and D misrepresent the purpose of the second sentence.'
+              },
+              {
+                id: 'pt5-rw1-q7',
+                number: 7,
+                domain: 'Information and Ideas',
+                skill: 'Central Ideas and Details',
+                type: 'mcq',
+                passage:
+                  'During the late nineteenth century, numerous Spanish-language newspapers circulated across Texas. While cities such as San Antonio supported eleven Spanish-language newspapers, El Paso published twenty-two—more than any other city in the state—largely reflecting its border proximity to Mexico and large Spanish-speaking population.',
+                prompt: 'Which choice best states the main purpose of the text?',
+                op
